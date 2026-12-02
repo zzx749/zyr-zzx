@@ -3,7 +3,8 @@ import {
   ClipboardList,
   Heart,
   LifeBuoy,
-  Ticket,
+  MessageSquare,
+  ShieldCheck,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OrderCard } from '@/components/order/OrderCard'
@@ -20,10 +21,16 @@ const quickLinks = [
     description: '查看待支付、待取车、租赁中与历史订单。',
   },
   {
-    to: '/coupons',
-    icon: Ticket,
-    title: '我的优惠券',
-    description: '领取优惠券，查看可用、已使用与已过期状态。',
+    to: '/messages',
+    icon: MessageSquare,
+    title: '消息中心',
+    description: '查看订单、支付、取还车和审核通知。',
+  },
+  {
+    to: '/verification',
+    icon: ShieldCheck,
+    title: '身份认证',
+    description: '提交学生认证与车主认证，查看审核状态。',
   },
   {
     to: '/account/favorites',
@@ -43,13 +50,11 @@ export function AccountHomePage() {
   const { currentUser, getUserOrders, state } = useAppData()
   const orders = getUserOrders()
   const activeOrders = orders.filter((order) => order.status === 'IN_USE')
-  const availableCoupons = currentUser
-    ? state.userCoupons.filter(
-        (item) => item.userId === currentUser.id && item.status === 'AVAILABLE',
-      ).length
-    : 0
   const favorites = currentUser
     ? state.favorites.filter((item) => item.userId === currentUser.id).length
+    : 0
+  const unreadMessages = currentUser
+    ? state.messages.filter((item) => item.userId === currentUser.id && !item.read).length
     : 0
 
   if (!currentUser) return null
@@ -83,7 +88,7 @@ export function AccountHomePage() {
           {[
             { label: '全部订单', value: orders.length },
             { label: '租赁中', value: activeOrders.length },
-            { label: '可用优惠券', value: availableCoupons },
+            { label: '未读消息', value: unreadMessages },
             { label: '收藏车型', value: favorites },
           ].map((item) => (
             <div key={item.label} className="rounded-xl bg-warm-50 p-4">

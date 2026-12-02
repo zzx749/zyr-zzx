@@ -73,7 +73,7 @@ export function PaymentPage() {
           title={order.status === 'CANCELLED' ? '订单已取消' : '订单无需支付'}
           description={
             order.status === 'CANCELLED'
-              ? '该订单已取消或支付超时，库存与优惠券已释放。'
+              ? '该订单已取消或支付超时，库存已释放。'
               : '该订单已完成支付，可以查看订单详情。'
           }
           action={
@@ -242,7 +242,7 @@ export function PaymentPage() {
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
         title="取消待支付订单？"
-        description="订单取消后会立即释放库存并恢复优惠券，且无法恢复。"
+        description="订单取消后会立即释放库存，且无法恢复。"
         footer={
           <>
             <Button variant="secondary" onClick={() => setCancelOpen(false)}>

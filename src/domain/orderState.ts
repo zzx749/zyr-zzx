@@ -26,18 +26,23 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
   },
   PENDING_CONFIRMATION: {
     label: '待确认',
-    description: '支付已完成，等待门店确认。',
+    description: '等待车主确认租赁申请。',
     tone: 'info',
   },
   AWAITING_PICKUP: {
     label: '待取车',
-    description: '门店已确认，请按预约时间到店取车。',
+    description: '车主已确认，请按预约时间取车。',
     tone: 'brand',
   },
   IN_USE: {
     label: '租赁中',
-    description: '车辆使用中，可申请续租或提前还车。',
+    description: '车辆使用中，可申请续租或提交还车申请。',
     tone: 'success',
+  },
+  RETURN_REQUESTED: {
+    label: '待还车',
+    description: '还车申请已提交，等待车主确认交接。',
+    tone: 'warning',
   },
   COMPLETED: {
     label: '已完成',
@@ -56,6 +61,7 @@ export const ORDER_STATUS_ORDER: OrderStatus[] = [
   'PENDING_CONFIRMATION',
   'AWAITING_PICKUP',
   'IN_USE',
+  'RETURN_REQUESTED',
   'COMPLETED',
   'CANCELLED',
 ]
@@ -64,7 +70,8 @@ export const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING_PAYMENT: ['PENDING_CONFIRMATION', 'CANCELLED'],
   PENDING_CONFIRMATION: ['AWAITING_PICKUP', 'CANCELLED'],
   AWAITING_PICKUP: ['IN_USE', 'CANCELLED'],
-  IN_USE: ['COMPLETED'],
+  IN_USE: ['RETURN_REQUESTED', 'COMPLETED'],
+  RETURN_REQUESTED: ['COMPLETED'],
   COMPLETED: [],
   CANCELLED: [],
 }
@@ -99,6 +106,8 @@ export function getAvailableActions(status: OrderStatus): OrderAction[] {
       return ['PICKUP', 'CANCEL']
     case 'IN_USE':
       return ['REQUEST_EXTENSION', 'REQUEST_EARLY_RETURN', 'RETURN']
+    case 'RETURN_REQUESTED':
+      return []
     case 'COMPLETED':
     case 'CANCELLED':
       return ['REBOOK']
@@ -112,7 +121,7 @@ export const ORDER_ACTION_LABELS: Record<OrderAction, string> = {
   PICKUP: '确认取车',
   REQUEST_EXTENSION: '申请续租',
   APPROVE_EXTENSION: '通过续租',
-  REQUEST_EARLY_RETURN: '申请提前还车',
+  REQUEST_EARLY_RETURN: '提交还车申请',
   APPROVE_EARLY_RETURN: '确认还车',
   RETURN: '归还车辆',
   REBOOK: '再次租赁',

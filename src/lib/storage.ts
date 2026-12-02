@@ -2,7 +2,7 @@ import { createSeedState } from '@/data/seed'
 import { expirePendingPaymentOrders } from '@/domain/orderExpiry'
 import type { PersistedStateV1 } from '@/domain/types'
 
-export const STORAGE_KEY = 'ebike.state.v1'
+export const STORAGE_KEY = 'greenride.state.v2'
 
 function hasStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
@@ -21,7 +21,16 @@ function isPersistedState(value: unknown): value is PersistedStateV1 {
     Array.isArray(state.seedReservations) &&
     Array.isArray(state.coupons) &&
     Array.isArray(state.userCoupons) &&
-    Array.isArray(state.favorites)
+    Array.isArray(state.favorites) &&
+    Array.isArray(state.campuses) &&
+    Array.isArray(state.complaints) &&
+    Array.isArray(state.refunds) &&
+    Array.isArray(state.withdrawals) &&
+    Array.isArray(state.settlements) &&
+    Array.isArray(state.announcements) &&
+    Array.isArray(state.auditLogs) &&
+    Array.isArray(state.messages) &&
+    Boolean(state.platformRules)
   )
 }
 

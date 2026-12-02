@@ -8,12 +8,12 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Megaphone,
   ShieldCheck,
   Sparkles,
   Ticket,
 } from 'lucide-react'
 import { BikeCard } from '@/components/bike/BikeCard'
-import { CouponCard } from '@/components/coupon/CouponCard'
 import { StoreCard } from '@/components/store/StoreCard'
 import { Accordion } from '@/components/ui/Accordion'
 import { Badge } from '@/components/ui/Badge'
@@ -42,13 +42,13 @@ const rentalSteps = [
   },
   {
     icon: CalendarDays,
-    title: '选租期与门店',
-    description: '日租、周租、月租自动匹配最低价，自由选择取还门店。',
+    title: '选租期与校园',
+    description: '日租、周租、月租自动匹配最低价，选择校园取车点。',
   },
   {
     icon: ShieldCheck,
     title: '在线预约并支付',
-    description: '确认租车人与费用，完成模拟支付后等待门店确认。',
+    description: '确认租车人与费用，支付后等待车主确认。',
   },
   {
     icon: Check,
@@ -81,13 +81,18 @@ const advantages = [
 ]
 
 export function HomePage() {
-  const { state, isFavorite, toggleFavorite } = useAppData()
+  const { state, currentUser, isFavorite, toggleFavorite } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
   const now = useMemo(() => new Date(), [])
   const today = todayString(now)
 
-  const [storeId, setStoreId] = useState(state.stores[0]?.id ?? '')
+  const [campusId, setCampusId] = useState(currentUser?.campusId ?? state.campuses[0]?.id ?? '')
+  const [storeId, setStoreId] = useState(
+    state.stores.find((store) => store.campusId === (currentUser?.campusId ?? state.campuses[0]?.id))?.id ??
+      state.stores[0]?.id ??
+      '',
+  )
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(addDaysToDateString(today, 4))
   const [searchError, setSearchError] = useState('')
@@ -97,10 +102,15 @@ export function HomePage() {
       : '请选择完整日期'
 
   const featuredBikes = state.bikes
-    .filter((bike) => bike.status === 'ACTIVE')
+    .filter(
+      (bike) =>
+        bike.status === 'ACTIVE' &&
+        bike.listingStatus === 'PUBLISHED' &&
+        (!campusId || bike.campusId === campusId),
+    )
     .slice(0, 4)
 
-  const heroBike = featuredBikes[0]
+  const heroBike = featuredBikes[0] ?? state.bikes[0]
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -115,7 +125,7 @@ export function HomePage() {
     }
     setSearchError('')
     navigate(
-      `/bikes?pickupStore=${encodeURIComponent(storeId)}&start=${startDate}&end=${endDate}`,
+      `/bikes?campusId=${encodeURIComponent(campusId)}&pickupStore=${encodeURIComponent(storeId)}&start=${startDate}&end=${endDate}`,
     )
   }
 
@@ -151,7 +161,7 @@ export function HomePage() {
               骑近一点。
             </h1>
             <p className="mt-5 max-w-xl text-base leading-8 text-ink-2">
-              日租、周租、月租灵活选择。线上选车预约，门店取还，费用明细透明，
+              日租、周租、月租灵活选择。线上选车预约，校园取还，费用明细透明，
               押金还车后可退。
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
@@ -165,8 +175,8 @@ export function HomePage() {
 
             <div className="mt-8 grid max-w-xl gap-3 text-xs text-ink-2 sm:grid-cols-3">
               {[
-                ['8 款', '在租车型'],
-                ['4 家', '城市门店'],
+                [`${state.bikes.filter((bike) => bike.listingStatus === 'PUBLISHED').length} 款`, '在租车型'],
+                [`${state.campuses.filter((campus) => campus.status === 'ACTIVE').length} 个`, '运营校园'],
                 ['90 天', '最长租期'],
               ].map(([value, label]) => (
                 <div key={label} className="rounded-xl border border-line bg-white/60 px-4 py-3">
@@ -231,15 +241,31 @@ export function HomePage() {
             onSubmit={handleSearch}
             className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5"
           >
-            <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr_1fr_auto] lg:items-end">
+            <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr_1fr_1fr_auto] lg:items-end">
+              <Select
+                label="校园"
+                value={campusId}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setCampusId(next)
+                  const firstStore = state.stores.find((store) => store.campusId === next)
+                  if (firstStore) setStoreId(firstStore.id)
+                }}
+                options={state.campuses.filter((campus) => campus.status === 'ACTIVE').map((campus) => ({
+                  value: campus.id,
+                  label: campus.name,
+                }))}
+              />
               <Select
                 label="取车门店"
                 value={storeId}
                 onChange={(event) => setStoreId(event.target.value)}
-                options={state.stores.map((store) => ({
-                  value: store.id,
-                  label: `${store.name} · ${store.district}`,
-                }))}
+                options={state.stores
+                  .filter((store) => !campusId || store.campusId === campusId)
+                  .map((store) => ({
+                    value: store.id,
+                    label: `${store.name} · ${store.district}`,
+                  }))}
               />
               <Input
                 label="开始日期"
@@ -362,15 +388,12 @@ export function HomePage() {
                 都交给一辆合适的车。
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-7 text-white/65">
-                门店覆盖静安寺、徐家汇、陆家嘴与中山公园。支持不同门店取还，
+                校园取车点覆盖东湖、南山等校区。支持不同取车点取还，
                 还车后车辆进入待调度状态。
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <ButtonLink to="/bikes" variant="secondary" size="sm">
                   选车
-                </ButtonLink>
-                <ButtonLink to="/stores" variant="ghost" size="sm" className="text-white hover:bg-white/10">
-                  查看门店
                 </ButtonLink>
               </div>
             </div>
@@ -381,38 +404,18 @@ export function HomePage() {
       <section className="border-y border-line/70 bg-white/45 py-16 sm:py-20">
         <Container>
           <SectionHeading
-            eyebrow="Stores"
-            title="在城市里，找到离你最近的门店"
-            description="门店营业时间覆盖早晚通勤，取还车都在城市核心区域。"
+            eyebrow="Campus pickup"
+            title="校园取车点"
+            description="取还车集中在校园及周边，营业时间覆盖早晚通勤。"
             action={
-              <ButtonLink to="/stores" variant="secondary" size="sm">
-                全部门店
+              <ButtonLink to="/bikes" variant="secondary" size="sm">
+                按校园选车
               </ButtonLink>
             }
           />
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {state.stores.map((store) => (
               <StoreCard key={store.id} store={store} />
-            ))}
-          </div>
-        </Container>
-      </section>
-
-      <section className="py-16 sm:py-20">
-        <Container>
-          <SectionHeading
-            eyebrow="Offers"
-            title="第一次租车，先省一点"
-            description="优惠券只抵扣租金，不抵押金、保险与异地还车费。"
-            action={
-              <ButtonLink to="/coupons" variant="secondary" size="sm">
-                优惠券中心
-              </ButtonLink>
-            }
-          />
-          <div className="mt-8 grid gap-5 lg:grid-cols-3">
-            {state.coupons.slice(0, 3).map((coupon) => (
-              <CouponCard key={coupon.id} coupon={coupon} statusLabel="可领取" />
             ))}
           </div>
         </Container>
@@ -441,6 +444,29 @@ export function HomePage() {
                 <p className="mt-4 text-xs text-rating">{'★'.repeat(review.rating)}</p>
               </blockquote>
             ))}
+          </div>
+        </Container>
+      </section>
+
+      <section className="pb-16">
+        <Container>
+          <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700">
+                <Megaphone size={17} />
+              </span>
+              <div>
+                <p className="text-xs font-medium text-brand-700">平台公告</p>
+                <p className="mt-1 text-sm text-ink">
+                  {state.announcements.find(
+                    (item) => !item.campusId || item.campusId === campusId,
+                  )?.title ?? '东湖大学校园租赁服务已上线。'}
+                </p>
+              </div>
+            </div>
+            <Link to="/messages" className="mt-3 text-xs font-medium text-brand-700 hover:underline sm:mt-0">
+              查看消息
+            </Link>
           </div>
         </Container>
       </section>

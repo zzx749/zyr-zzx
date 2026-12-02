@@ -55,9 +55,11 @@ export function OrderDetailPage() {
     state,
     getOrder,
     cancelOrder,
-    returnOrder,
+    pickupOrder,
     requestExtension,
     requestEarlyReturn,
+    submitComplaint,
+    submitRefund,
     refreshExpiredOrders,
   } = useAppData()
   const { toast } = useToast()
@@ -69,6 +71,8 @@ export function OrderDetailPage() {
   const [newEndDate, setNewEndDate] = useState('')
   const [earlyReturnOpen, setEarlyReturnOpen] = useState(false)
   const [returnOpen, setReturnOpen] = useState(false)
+  const [serviceOpen, setServiceOpen] = useState<'complaint' | 'refund' | null>(null)
+  const [serviceText, setServiceText] = useState('')
 
   useEffect(() => {
     refreshExpiredOrders()
@@ -133,10 +137,28 @@ export function OrderDetailPage() {
   }
 
   const handleReturn = () => {
-    const result = returnOrder(order.id)
+    const result = requestEarlyReturn(order.id)
     setReturnOpen(false)
     toast({
-      title: result.ok ? '车辆已归还' : '还车失败',
+      title: result.ok ? '还车申请已提交' : '还车失败',
+      description: result.ok ? '等待车主确认交接后订单完成。' : result.message,
+      tone: result.ok ? 'success' : 'error',
+    })
+  }
+
+  const handleService = () => {
+    if (!serviceText.trim()) {
+      toast({ title: '请填写说明', tone: 'error' })
+      return
+    }
+    const result =
+      serviceOpen === 'refund'
+        ? submitRefund({ orderId: order.id, reason: serviceText.trim() })
+        : submitComplaint({ orderId: order.id, subject: '订单服务反馈', description: serviceText.trim() })
+    setServiceOpen(null)
+    setServiceText('')
+    toast({
+      title: result.ok ? '申请已提交' : '提交失败',
       description: result.message,
       tone: result.ok ? 'success' : 'error',
     })
@@ -286,10 +308,10 @@ export function OrderDetailPage() {
                 </p>
               </div>
               <Link
-                to="/demo/store"
+                to="/owner/orders"
                 className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
               >
-                前往演示门店审核
+                前往车主中心审核
                 <ArrowRight size={13} />
               </Link>
             </section>
@@ -308,10 +330,10 @@ export function OrderDetailPage() {
               </p>
               {earlyReturn.status === 'PENDING' ? (
                 <Link
-                  to="/demo/store"
+                  to="/owner/orders"
                   className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
                 >
-                  前往演示门店确认还车
+                  前往车主中心确认还车
                   <ArrowRight size={13} />
                 </Link>
               ) : null}
@@ -359,7 +381,7 @@ export function OrderDetailPage() {
               {order.status === 'PENDING_PAYMENT'
                 ? '请在 15 分钟内完成模拟支付，超时订单会自动取消。'
                 : order.status === 'PENDING_CONFIRMATION'
-                  ? '支付已完成，等待门店确认。演示环境可前往演示门店操作。'
+                  ? '支付已完成，等待车主确认。你可以在车主中心处理该订单。'
                   : order.status === 'AWAITING_PICKUP'
                     ? '门店已确认，请按预约时间到店取车。'
                     : order.status === 'IN_USE'
@@ -391,9 +413,9 @@ export function OrderDetailPage() {
 
               {order.status === 'PENDING_CONFIRMATION' ? (
                 <>
-                  <ButtonLink to="/demo/store" variant="secondary" fullWidth>
-                    前往演示门店确认
-                  </ButtonLink>
+                  <div className="rounded-xl bg-brand-50 px-3 py-3 text-xs leading-6 text-brand-900/75">
+                    支付已完成，等待车主确认。车主确认后订单会进入待取车状态。
+                  </div>
                   <Button
                     variant="danger"
                     fullWidth
@@ -414,9 +436,19 @@ export function OrderDetailPage() {
                     <p className="mt-1">{pickupStore?.address}</p>
                     <p>{pickupStore?.hours}</p>
                   </div>
-                  <ButtonLink to="/demo/store" variant="secondary" fullWidth>
-                    前往演示门店取车
-                  </ButtonLink>
+                  <Button
+                    fullWidth
+                    onClick={() => {
+                      const result = pickupOrder(order.id)
+                      toast({
+                        title: result.ok ? '已确认取车' : '取车失败',
+                        description: result.message,
+                        tone: result.ok ? 'success' : 'error',
+                      })
+                    }}
+                  >
+                    确认取车
+                  </Button>
                   <Button
                     variant="danger"
                     fullWidth
@@ -425,6 +457,12 @@ export function OrderDetailPage() {
                     取消订单
                   </Button>
                 </>
+              ) : null}
+
+              {order.status === 'RETURN_REQUESTED' ? (
+                <div className="rounded-xl bg-amber-50 px-3 py-3 text-xs leading-6 text-warning">
+                  还车申请已提交，等待车主确认交接。确认后押金将模拟退还。
+                </div>
               ) : null}
 
               {isActive ? (
@@ -452,7 +490,7 @@ export function OrderDetailPage() {
                     </Button>
                   )}
                   <Button fullWidth onClick={() => setReturnOpen(true)}>
-                    正常还车
+                    提交还车申请
                   </Button>
                 </>
               ) : null}
@@ -466,6 +504,23 @@ export function OrderDetailPage() {
                 >
                   再次租赁同款
                 </ButtonLink>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="surface-card p-5">
+            <h2 className="text-sm font-semibold text-ink">租赁服务</h2>
+            <p className="mt-1 text-xs leading-6 text-ink-3">
+              故障报修、退款申请或服务投诉会提交到运营端处理。
+            </p>
+            <div className="mt-3 space-y-2">
+              <Button variant="secondary" fullWidth onClick={() => setServiceOpen('complaint')}>
+                故障报修 / 投诉
+              </Button>
+              {order.payment.status === 'PAID' ? (
+                <Button variant="secondary" fullWidth onClick={() => setServiceOpen('refund')}>
+                  申请退款
+                </Button>
               ) : null}
             </div>
           </section>
@@ -508,10 +563,10 @@ export function OrderDetailPage() {
 
           <section className="rounded-2xl border border-line bg-white p-5">
             <Link
-              to="/demo/store"
+              to="/owner/orders"
               className="flex items-center justify-between gap-3 text-sm font-medium text-ink hover:text-brand-700"
             >
-              演示门店操作台
+              车主中心订单
               <ArrowRight size={15} />
             </Link>
             <p className="mt-2 text-xs leading-6 text-ink-3">
@@ -528,7 +583,7 @@ export function OrderDetailPage() {
         description={
           order.status === 'PENDING_PAYMENT'
             ? '当前订单未支付，取消不会产生退款。'
-            : '已支付订单取消后将模拟全额退款，并释放库存与优惠券。'
+            : '已支付订单取消后将模拟全额退款，并释放库存。'
         }
         footer={
           <>
@@ -556,7 +611,7 @@ export function OrderDetailPage() {
         open={extensionOpen}
         onClose={() => setExtensionOpen(false)}
         title="申请续租"
-        description="续租会检查该车辆在延长日期内是否可租，提交后需演示门店审核。"
+        description="续租会检查该车辆在延长日期内是否可租，提交后需车主审核。"
         footer={
           <>
             <Button variant="secondary" onClick={() => setExtensionOpen(false)}>
@@ -583,7 +638,7 @@ export function OrderDetailPage() {
         open={earlyReturnOpen}
         onClose={() => setEarlyReturnOpen(false)}
         title="申请提前还车"
-        description="提交后需演示门店确认，确认完成后订单结束。"
+        description="提交后需车主确认，确认完成后订单结束。"
         footer={
           <>
             <Button variant="secondary" onClick={() => setEarlyReturnOpen(false)}>
@@ -605,14 +660,14 @@ export function OrderDetailPage() {
       <Modal
         open={returnOpen}
         onClose={() => setReturnOpen(false)}
-        title="确认归还车辆"
-        description="请确认车辆、钥匙与随车装备已交还门店。"
+        title="提交还车申请"
+        description="提交后需要车主确认交接，确认完成后订单结束并模拟退还押金。"
         footer={
           <>
             <Button variant="secondary" onClick={() => setReturnOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleReturn}>确认还车</Button>
+            <Button onClick={handleReturn}>提交申请</Button>
           </>
         }
       >
@@ -626,6 +681,31 @@ export function OrderDetailPage() {
             </span>
           ) : null}
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(serviceOpen)}
+        onClose={() => setServiceOpen(null)}
+        title={serviceOpen === 'refund' ? '申请退款' : '故障报修 / 投诉'}
+        description="演示环境会将申请记录到运营端，由运营人员处理。"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setServiceOpen(null)}>取消</Button>
+            <Button onClick={handleService}>提交</Button>
+          </>
+        }
+      >
+        <label htmlFor="service-text" className="text-sm font-medium text-ink">
+          {serviceOpen === 'refund' ? '退款原因' : '问题描述'}
+        </label>
+        <textarea
+          id="service-text"
+          rows={4}
+          value={serviceText}
+          onChange={(event) => setServiceText(event.target.value)}
+          className="mt-1.5 w-full rounded-control border border-line px-3.5 py-3 text-sm outline-none focus:border-brand-500"
+          placeholder="请说明具体情况，便于运营处理。"
+        />
       </Modal>
     </div>
   )

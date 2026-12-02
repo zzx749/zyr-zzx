@@ -3,8 +3,9 @@ import {
   Heart,
   LifeBuoy,
   LogOut,
+  MessageSquare,
+  ShieldCheck,
   Store,
-  Ticket,
   UserRound,
 } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
@@ -17,11 +18,13 @@ import { cn } from '@/lib/cn'
 const accountNav = [
   { to: '/account', label: '个人中心', icon: UserRound, end: true },
   { to: '/account/orders', label: '我的订单', icon: ClipboardList },
+  { to: '/account/orders?status=IN_USE', label: '当前租赁', icon: Store },
+  { to: '/messages', label: '消息中心', icon: MessageSquare },
+  { to: '/verification', label: '身份认证', icon: ShieldCheck },
   { to: '/account/profile', label: '个人资料', icon: UserRound },
   { to: '/account/favorites', label: '我的收藏', icon: Heart },
-  { to: '/coupons', label: '优惠券', icon: Ticket },
+  { to: '/owner', label: '车主中心', icon: Store },
   { to: '/support', label: '帮助与客服', icon: LifeBuoy },
-  { to: '/demo/store', label: '演示门店', icon: Store },
 ]
 
 export function AccountLayout() {

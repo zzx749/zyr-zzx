@@ -11,6 +11,7 @@ export const stores: Store[] = [
     status: 'OPEN',
     pickupEnabled: true,
     returnEnabled: true,
+    campusId: 'campus-main',
   },
   {
     id: 'store-xujiahui',
@@ -22,6 +23,7 @@ export const stores: Store[] = [
     status: 'OPEN',
     pickupEnabled: true,
     returnEnabled: true,
+    campusId: 'campus-main',
   },
   {
     id: 'store-lujiazui',
@@ -33,6 +35,7 @@ export const stores: Store[] = [
     status: 'OPEN',
     pickupEnabled: true,
     returnEnabled: true,
+    campusId: 'campus-east',
   },
   {
     id: 'store-zhongshan',
@@ -44,6 +47,7 @@ export const stores: Store[] = [
     status: 'OPEN',
     pickupEnabled: true,
     returnEnabled: true,
+    campusId: 'campus-east',
   },
 ]
 

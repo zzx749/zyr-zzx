@@ -7,7 +7,6 @@ import {
   Check,
   Info,
   ShieldCheck,
-  Ticket,
 } from 'lucide-react'
 import { DateRangeCalendar, type CalendarRange } from '@/components/booking/DateRangeCalendar'
 import { Badge } from '@/components/ui/Badge'
@@ -21,7 +20,6 @@ import { Select } from '@/components/ui/Select'
 import { Stepper } from '@/components/ui/Stepper'
 import { Tabs } from '@/components/ui/Tabs'
 import { useToast } from '@/components/ui/Toast'
-import { isCouponCurrentlyValid, getCouponEligibility } from '@/domain/coupon'
 import {
   addDaysToDateString,
   eachDateInRentalRange,
@@ -32,7 +30,7 @@ import {
 import { formatMoney } from '@/domain/money'
 import { calculateQuote } from '@/domain/pricing'
 import { getDayAvailability, checkAvailability } from '@/domain/availability'
-import type { BookingDraft, Coupon } from '@/domain/types'
+import type { BookingDraft } from '@/domain/types'
 import {
   clearBookingDraft,
   loadBookingDraft,
@@ -44,15 +42,9 @@ type PlanTab = 'DAY' | 'WEEK' | 'MONTH'
 
 const steps = [
   { label: '车辆与门店', description: '确认车型、取还门店和日期' },
-  { label: '租赁方案', description: '周期、保险和优惠券' },
+  { label: '租赁方案', description: '周期与保险' },
   { label: '确认订单', description: '租车人信息与费用确认' },
 ]
-
-interface CouponOption {
-  coupon: Coupon
-  userCouponId: string
-  discountCents: number
-}
 
 function isValidStep(value: number): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3
@@ -96,7 +88,6 @@ export function BookingPage() {
   const [insuranceSelected, setInsuranceSelected] = useState(
     draft?.insuranceSelected ?? false,
   )
-  const [couponId, setCouponId] = useState(draft?.couponId ?? '')
   const [step, setStep] = useState<1 | 2 | 3>(
     isValidStep(queryStep) ? queryStep : (draft?.step ?? 1),
   )
@@ -148,63 +139,6 @@ export function BookingPage() {
     state.units,
   ])
 
-  const baseQuote =
-    bike && rangeValidation.valid
-      ? calculateQuote({
-          bike,
-          rentalDays: rangeValidation.days,
-          insuranceSelected,
-          isOneWay: pickupStoreId !== returnStoreId,
-          coupon: null,
-          now,
-        })
-      : null
-
-  const availableCoupons = useMemo<CouponOption[]>(() => {
-    if (!currentUser || !bike || !baseQuote) return []
-    return state.userCoupons
-      .filter(
-        (userCoupon) =>
-          userCoupon.userId === currentUser.id &&
-          userCoupon.status === 'AVAILABLE',
-      )
-      .flatMap((userCoupon) => {
-        const coupon = state.coupons.find(
-          (item) => item.id === userCoupon.couponId,
-        )
-        if (!coupon || !isCouponCurrentlyValid(coupon, now)) return []
-        const eligibility = getCouponEligibility(
-          coupon,
-          baseQuote.rentSubtotalCents,
-          bike.category,
-          now,
-        )
-        if (!eligibility.eligible) return []
-        return [
-          {
-            coupon,
-            userCouponId: userCoupon.id,
-            discountCents: eligibility.discountCents,
-          },
-        ]
-      })
-  }, [
-    baseQuote,
-    bike,
-    currentUser,
-    now,
-    state.coupons,
-    state.userCoupons,
-  ])
-
-  const effectiveCouponId = availableCoupons.some(
-    (item) => item.coupon.id === couponId,
-  )
-    ? couponId
-    : ''
-  const selectedCoupon =
-    state.coupons.find((coupon) => coupon.id === effectiveCouponId) ?? null
-
   const quote =
     bike && rangeValidation.valid
       ? calculateQuote({
@@ -212,7 +146,7 @@ export function BookingPage() {
           rentalDays: rangeValidation.days,
           insuranceSelected,
           isOneWay: pickupStoreId !== returnStoreId,
-          coupon: selectedCoupon,
+          coupon: null,
           now,
         })
       : null
@@ -243,7 +177,6 @@ export function BookingPage() {
       pickupStoreId,
       returnStoreId,
       insuranceSelected,
-      couponId: effectiveCouponId || undefined,
       renter: {
         name: renterName,
         phone: renterPhone,
@@ -256,8 +189,6 @@ export function BookingPage() {
     saveBookingDraft(draftToSave)
   }, [
     bikeId,
-    couponId,
-    effectiveCouponId,
     endDate,
     insuranceSelected,
     pickupStoreId,
@@ -377,7 +308,6 @@ export function BookingPage() {
       startDate,
       endDate,
       insuranceSelected,
-      couponId: effectiveCouponId || undefined,
       renter: {
         name: renterName.trim(),
         phone: renterPhone.trim(),
@@ -610,47 +540,6 @@ export function BookingPage() {
                     </span>
                   </label>
 
-                  <div className="rounded-xl border border-line p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-                        <Ticket size={16} className="text-brand-600" />
-                        优惠券
-                      </p>
-                      {!currentUser ? (
-                        <Link
-                          to={`/login?redirect=${encodeURIComponent(`/booking/${bike.id}?step=2`)}`}
-                          className="text-xs font-medium text-brand-700 hover:underline"
-                        >
-                          登录后使用
-                        </Link>
-                      ) : null}
-                    </div>
-                    <Select
-                      containerClassName="mt-3"
-                      label="优惠券"
-                      value={effectiveCouponId}
-                      onChange={(event) => setCouponId(event.target.value)}
-                      disabled={!currentUser || availableCoupons.length === 0}
-                      options={[
-                        {
-                          value: '',
-                          label:
-                            currentUser && availableCoupons.length > 0
-                              ? '不使用优惠券'
-                              : '暂无可用于当前订单的优惠券',
-                        },
-                        ...availableCoupons.map((item) => ({
-                          value: item.coupon.id,
-                          label: `${item.coupon.title}（减 ${formatMoney(item.discountCents)}）`,
-                        })),
-                      ]}
-                    />
-                    {currentUser && availableCoupons.length === 0 ? (
-                      <p className="mt-2 text-xs text-ink-3">
-                        当前租期或车型不满足已有优惠券的使用条件。
-                      </p>
-                    ) : null}
-                  </div>
                 </div>
 
                 {formError ? <p className="mt-3 text-sm text-danger">{formError}</p> : null}
@@ -814,7 +703,7 @@ export function BookingPage() {
               ) : (
                 <EmptyState
                   title="请选择有效租期"
-                  description="费用会随日期、保险和优惠券实时更新。"
+                  description="费用会随日期和保险实时更新。"
                 />
               )}
             </div>

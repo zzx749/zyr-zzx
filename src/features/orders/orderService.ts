@@ -192,6 +192,8 @@ export function createOrder(
     id: createId('order'),
     orderNo: createOrderNo(now, state.orders.length + 1),
     userId: input.userId,
+    ownerId: bike.ownerId,
+    campusId: bike.campusId,
     bikeModelId: bike.id,
     unitId: freeUnits[0].id,
     startDate: input.startDate,
@@ -364,7 +366,7 @@ export function confirmOrder(
     'CONFIRMED',
     'STORE',
     timestamp,
-    '演示门店已确认订单',
+    '车主已确认订单',
   )
 
   return {
@@ -393,7 +395,7 @@ export function pickupOrder(
     'PICKED_UP',
     'STORE',
     timestamp,
-    '演示门店已确认取车',
+    '车主已确认交车',
   )
 
   return {
@@ -605,7 +607,9 @@ export function confirmReturnByStore(
 ): { state: PersistedStateV1; order: Order } {
   const order = state.orders.find((item) => item.id === orderId)
   if (!order) throw new OrderError('订单不存在。')
-  if (order.status !== 'IN_USE') throw new OrderError('只有租赁中的订单可以确认还车。')
+  if (order.status !== 'IN_USE' && order.status !== 'RETURN_REQUESTED') {
+    throw new OrderError('当前订单没有待确认的还车申请。')
+  }
 
   return completeReturn(state, order, now, false)
 }
@@ -618,7 +622,7 @@ export function requestEarlyReturn(
 ): { state: PersistedStateV1; order: Order } {
   const order = getOrderOrThrow(state, orderId, userId)
   if (order.status !== 'IN_USE') {
-    throw new OrderError('只有租赁中的订单可以申请提前还车。')
+    throw new OrderError('只有租赁中的订单可以申请还车。')
   }
   if (order.earlyReturnRequest?.status === 'PENDING') {
     throw new OrderError('已有待审核的提前还车申请。')
@@ -628,18 +632,21 @@ export function requestEarlyReturn(
   const nextOrder = addEvent(
     {
       ...order,
+      status: 'RETURN_REQUESTED',
       earlyReturnRequest: {
         id: createId('early-return'),
         requestedAt: timestamp,
         expectedReturnAt: timestamp,
         settlementNote: '押金退还，未使用租金不退，无违约金（演示规则）。',
         status: 'PENDING',
+        photos: [],
+        isEarly: todayString(now) < order.endDate,
       },
     },
     'EARLY_RETURN_REQUESTED',
     'USER',
     timestamp,
-    '申请提前还车',
+    '提交还车申请',
   )
 
   return {
@@ -655,7 +662,9 @@ export function approveEarlyReturn(
 ): { state: PersistedStateV1; order: Order } {
   const order = state.orders.find((item) => item.id === orderId)
   if (!order) throw new OrderError('订单不存在。')
-  if (order.status !== 'IN_USE') throw new OrderError('订单不在租赁中。')
+  if (order.status !== 'IN_USE' && order.status !== 'RETURN_REQUESTED') {
+    throw new OrderError('订单不在可还车状态。')
+  }
   if (order.earlyReturnRequest?.status !== 'PENDING') {
     throw new OrderError('没有待审核的提前还车申请。')
   }

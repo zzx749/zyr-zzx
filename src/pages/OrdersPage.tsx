@@ -27,6 +27,7 @@ export function OrdersPage() {
     PENDING_CONFIRMATION: 0,
     AWAITING_PICKUP: 0,
     IN_USE: 0,
+    RETURN_REQUESTED: 0,
     COMPLETED: 0,
     CANCELLED: 0,
   }

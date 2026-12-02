@@ -49,7 +49,13 @@ export function LoginPage() {
     }
 
     toast({ title: '登录成功', tone: 'success' })
-    navigate(redirect, { replace: true })
+    const destination =
+      result.role === 'ADMIN'
+        ? '/admin'
+        : result.role === 'OPERATOR'
+          ? '/ops'
+          : redirect
+    navigate(destination, { replace: true })
   }
 
   return (
@@ -66,7 +72,7 @@ export function LoginPage() {
               继续你的城市路线。
             </h1>
             <p className="mt-4 text-sm leading-7 text-white/60">
-              查看订单、管理当前租赁、领取优惠券，并把喜欢的车型加入收藏。
+              查看订单、管理当前租赁、完成身份认证，并把喜欢的车型加入收藏。
             </p>
           </div>
           <div className="rounded-2xl bg-white/8 p-5">
@@ -174,6 +180,15 @@ export function LoginPage() {
               隐私政策
             </Link>
           </p>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-ink-3">
+            <Link to="/ops/login" className="hover:text-brand-700">
+              校园运营入口
+            </Link>
+            <Link to="/admin/login" className="hover:text-brand-700">
+              平台管理入口
+            </Link>
+          </div>
         </div>
       </div>
     </Container>

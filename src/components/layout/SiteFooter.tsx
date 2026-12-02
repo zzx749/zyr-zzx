@@ -6,9 +6,9 @@ const footerGroups = [
   {
     title: '租车',
     links: [
-      { label: '车型列表', to: '/bikes' },
-      { label: '门店分布', to: '/stores' },
-      { label: '优惠券中心', to: '/coupons' },
+      { label: '找车租车', to: '/bikes' },
+      { label: '我的订单', to: '/account/orders' },
+      { label: '消息中心', to: '/messages' },
     ],
   },
   {
@@ -22,9 +22,9 @@ const footerGroups = [
   {
     title: '账户',
     links: [
-      { label: '我的订单', to: '/account/orders' },
-      { label: '个人资料', to: '/account/profile' },
-      { label: '演示门店', to: '/demo/store' },
+      { label: '个人中心', to: '/account' },
+      { label: '身份认证', to: '/verification' },
+      { label: '车主中心', to: '/owner' },
     ],
   },
 ]
@@ -38,7 +38,7 @@ export function SiteFooter() {
             <Logo />
           </div>
           <p className="mt-5 max-w-xs text-sm leading-7 text-white/60">
-            城市电动自行车租赁，日租、周租、月租灵活选择。线上预约，门店取还，价格透明。
+            城市电动自行车租赁，日租、周租、月租灵活选择。线上预约，校园取还，价格透明。
           </p>
           <p className="mt-6 text-xs text-white/40">
             本地前端演示项目 · 模拟支付 · 不含真实资金交易

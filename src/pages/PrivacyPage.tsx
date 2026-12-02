@@ -11,7 +11,7 @@ const sections = [
   },
   {
     title: '3. 数据存储在哪里',
-    body: '当前版本使用浏览器 localStorage 保存用户、订单、优惠券、收藏与车辆占用数据，使用 sessionStorage 保存预约草稿。所有数据仅存在于当前浏览器，不会上传到服务器。',
+    body: '当前版本使用浏览器 localStorage 保存用户、订单、收藏与车辆占用数据，使用 sessionStorage 保存预约草稿。所有数据仅存在于当前浏览器，不会上传到服务器。',
   },
   {
     title: '4. 演示环境限制',

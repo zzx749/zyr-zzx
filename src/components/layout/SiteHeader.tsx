@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, UserRound, X } from 'lucide-react'
+import { LogOut, Menu, Repeat, UserRound, X } from 'lucide-react'
 import { ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { Logo } from '@/components/ui/Logo'
@@ -10,17 +10,39 @@ import { cn } from '@/lib/cn'
 
 const navItems = [
   { label: '首页', to: '/' },
-  { label: '租车', to: '/bikes' },
-  { label: '门店', to: '/stores' },
-  { label: '优惠券', to: '/coupons' },
+  { label: '找车', to: '/bikes' },
+  { label: '我的订单', to: '/account/orders' },
+  { label: '消息', to: '/messages' },
   { label: '帮助中心', to: '/support' },
 ]
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false)
-  const { currentUser, logout } = useAppData()
+  const { state, currentUser, logout, switchIdentity } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+
+  const campus = state.campuses.find((item) => item.id === currentUser?.campusId)
+
+  const handleIdentity = () => {
+    if (!currentUser) return
+    if (!currentUser.roles.includes('OWNER')) {
+      navigate('/verification')
+      return
+    }
+    if (currentUser.ownerVerification.status !== 'APPROVED') {
+      navigate('/verification')
+      return
+    }
+    const next = currentUser.activeIdentity === 'OWNER' ? 'TENANT' : 'OWNER'
+    const result = switchIdentity(next)
+    if (!result.ok) {
+      toast({ title: result.message ?? '切换失败', tone: 'error' })
+      return
+    }
+    setOpen(false)
+    navigate(next === 'OWNER' ? '/owner' : '/')
+  }
 
   const handleLogout = () => {
     logout()
@@ -57,6 +79,17 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 sm:flex">
           {currentUser ? (
             <>
+              <span className="hidden rounded-full bg-white px-2.5 py-1 text-[11px] text-ink-3 xl:inline">
+                {campus?.name ?? '未绑定校园'}
+              </span>
+              <button
+                type="button"
+                onClick={handleIdentity}
+                className="inline-flex items-center gap-1 rounded-full border border-brand-100 bg-brand-50 px-2.5 py-1.5 text-[11px] font-medium text-brand-700 transition hover:bg-brand-100"
+              >
+                <Repeat size={12} />
+                {currentUser.activeIdentity === 'OWNER' ? '切换租客' : '切换车主'}
+              </button>
               <Link
                 to="/account"
                 className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand-200"
@@ -137,6 +170,14 @@ export function SiteHeader() {
                   <UserRound size={16} />
                   个人中心
                 </Link>
+                <button
+                  type="button"
+                  onClick={handleIdentity}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-brand-700 hover:bg-white"
+                >
+                  <Repeat size={16} />
+                  {currentUser.activeIdentity === 'OWNER' ? '切换为租客' : '切换为车主'}
+                </button>
                 <button
                   type="button"
                   onClick={handleLogout}

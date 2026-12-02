@@ -10,6 +10,8 @@ function createPendingOrder(expiresAt: string): Order {
     id: 'order-expiring',
     orderNo: 'R202612020001',
     userId: DEMO_USER_ID,
+    ownerId: DEMO_USER_ID,
+    campusId: 'campus-main',
     bikeModelId: 'bike-c1',
     unitId: 'unit-c1-jingan-1',
     startDate: '2026-12-05',

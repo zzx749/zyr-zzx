@@ -6,11 +6,23 @@ export type BikeCategory = 'CITY' | 'FOLDING' | 'LONG_RANGE' | 'RETRO'
 export type BikeStatus = 'ACTIVE' | 'INACTIVE'
 export type UnitStatus = 'AVAILABLE' | 'MAINTENANCE' | 'RETIRED'
 
+export type PortalRole = 'TENANT' | 'OWNER' | 'OPERATOR' | 'ADMIN'
+export type Identity = 'TENANT' | 'OWNER'
+export type VerificationStatus = 'UNSUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED'
+export type VehicleListingStatus =
+  | 'DRAFT'
+  | 'PENDING_REVIEW'
+  | 'PUBLISHED'
+  | 'REJECTED'
+  | 'UNPUBLISHED'
+  | 'SUSPENDED'
+
 export type OrderStatus =
   | 'PENDING_PAYMENT'
   | 'PENDING_CONFIRMATION'
   | 'AWAITING_PICKUP'
   | 'IN_USE'
+  | 'RETURN_REQUESTED'
   | 'COMPLETED'
   | 'CANCELLED'
 
@@ -66,6 +78,13 @@ export interface BikeModel {
   reviewCount: number
   status: BikeStatus
   sortOrder: number
+  ownerId: string
+  campusId: string
+  listingStatus: VehicleListingStatus
+  reviewNote?: string
+  minRentalDays: number
+  maxRentalDays: number
+  publishedAt?: ISODateTime
 }
 
 export interface Store {
@@ -78,6 +97,27 @@ export interface Store {
   status: 'OPEN' | 'CLOSED'
   pickupEnabled: boolean
   returnEnabled: boolean
+  campusId: string
+}
+
+export interface Campus {
+  id: string
+  name: string
+  shortName: string
+  city: string
+  address: string
+  status: 'ACTIVE' | 'DISABLED'
+  commissionRate: number
+  createdAt: ISODateTime
+}
+
+export interface VerificationRecord {
+  status: VerificationStatus
+  studentNo?: string
+  campusId?: string
+  submittedAt?: ISODateTime
+  reviewedAt?: ISODateTime
+  reason?: string
 }
 
 export interface VehicleUnit {
@@ -98,6 +138,13 @@ export interface User {
   passwordHash: string
   passwordSalt: string
   createdAt: ISODateTime
+  roles: PortalRole[]
+  activeIdentity: Identity
+  campusId?: string
+  studentVerification: VerificationRecord
+  ownerVerification: VerificationRecord
+  status: 'ACTIVE' | 'SUSPENDED'
+  permissions: string[]
 }
 
 export interface RenterInfo {
@@ -187,6 +234,9 @@ export interface EarlyReturnRequest {
   settlementNote: string
   status: EarlyReturnStatus
   resolvedAt?: ISODateTime
+  photos: string[]
+  note?: string
+  isEarly: boolean
 }
 
 export type OrderEventType =
@@ -223,6 +273,8 @@ export interface Order {
   id: string
   orderNo: string
   userId: string
+  ownerId: string
+  campusId: string
   bikeModelId: string
   unitId: string
   startDate: DateString
@@ -309,10 +361,107 @@ export interface Favorite {
   createdAt: ISODateTime
 }
 
+export type ComplaintStatus = 'PENDING' | 'IN_REVIEW' | 'RESOLVED' | 'REJECTED'
+export type RefundStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REFUNDED'
+export type WithdrawalStatus = 'PENDING' | 'APPROVED' | 'PAID' | 'REJECTED'
+export type SettlementStatus = 'PENDING' | 'SETTLED'
+
+export interface Complaint {
+  id: string
+  orderId?: string
+  userId: string
+  ownerId?: string
+  campusId: string
+  subject: string
+  description: string
+  evidence: string[]
+  status: ComplaintStatus
+  createdAt: ISODateTime
+  resolution?: string
+  resolvedAt?: ISODateTime
+}
+
+export interface RefundRequest {
+  id: string
+  orderId: string
+  userId: string
+  campusId: string
+  amountCents: MoneyCents
+  reason: string
+  status: RefundStatus
+  createdAt: ISODateTime
+  processedAt?: ISODateTime
+}
+
+export interface Withdrawal {
+  id: string
+  ownerId: string
+  campusId: string
+  amountCents: MoneyCents
+  status: WithdrawalStatus
+  requestedAt: ISODateTime
+  processedAt?: ISODateTime
+}
+
+export interface Settlement {
+  id: string
+  ownerId: string
+  campusId: string
+  amountCents: MoneyCents
+  commissionCents: MoneyCents
+  status: SettlementStatus
+  period: string
+  createdAt: ISODateTime
+  settledAt?: ISODateTime
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  content: string
+  campusId?: string
+  audience: 'ALL' | 'TENANT' | 'OWNER' | 'OPERATOR'
+  createdAt: ISODateTime
+  createdBy: string
+}
+
+export interface AuditLog {
+  id: string
+  actorId: string
+  actorName: string
+  action: string
+  targetType: string
+  targetId: string
+  detail: string
+  campusId?: string
+  createdAt: ISODateTime
+}
+
+export interface PlatformMessage {
+  id: string
+  userId: string
+  title: string
+  content: string
+  type: 'ORDER' | 'PAYMENT' | 'PICKUP' | 'RETURN' | 'REFUND' | 'SYSTEM' | 'OWNER'
+  read: boolean
+  createdAt: ISODateTime
+  link?: string
+}
+
+export interface PlatformRules {
+  commissionRate: number
+  cancellationBeforePickup: string
+  depositRule: string
+  refundRule: string
+  vehiclePublishRule: string
+  userVerificationRule: string
+}
+
 export interface PersistedStateV1 {
   version: 1
   users: User[]
   sessionUserId: string | null
+  campuses: Campus[]
   bikes: BikeModel[]
   stores: Store[]
   units: VehicleUnit[]
@@ -321,5 +470,13 @@ export interface PersistedStateV1 {
   coupons: Coupon[]
   userCoupons: UserCoupon[]
   favorites: Favorite[]
+  complaints: Complaint[]
+  refunds: RefundRequest[]
+  withdrawals: Withdrawal[]
+  settlements: Settlement[]
+  announcements: Announcement[]
+  auditLogs: AuditLog[]
+  messages: PlatformMessage[]
+  platformRules: PlatformRules
   updatedAt: ISODateTime
 }

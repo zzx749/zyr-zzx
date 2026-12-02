@@ -6,8 +6,8 @@ import {
   Clock3,
   Mail,
   Phone,
+  Bell,
   ShieldCheck,
-  Ticket,
 } from 'lucide-react'
 import { Accordion } from '@/components/ui/Accordion'
 import { Badge } from '@/components/ui/Badge'
@@ -34,10 +34,10 @@ const quickLinks = [
     to: '/terms',
   },
   {
-    icon: Ticket,
-    title: '优惠券',
-    description: '查看领取条件、有效期与抵扣规则。',
-    to: '/coupons',
+    icon: Bell,
+    title: '消息中心',
+    description: '查看订单、认证、取还车和系统通知。',
+    to: '/messages',
   },
 ]
 

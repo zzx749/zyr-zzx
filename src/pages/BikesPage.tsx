@@ -41,6 +41,7 @@ export function BikesPage() {
   const category = (params.get('category') ?? 'ALL') as BikeCategory | 'ALL'
   const query = params.get('q') ?? ''
   const sort = (params.get('sort') ?? 'recommended') as SortKey
+  const campusId = params.get('campusId') ?? ''
   const pickupStore = params.get('pickupStore') ?? ''
   const start = params.get('start') ?? ''
   const end = params.get('end') ?? ''
@@ -78,7 +79,8 @@ export function BikesPage() {
   const bikes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
     let result = state.bikes.filter((bike) => {
-      if (bike.status !== 'ACTIVE') return false
+      if (bike.status !== 'ACTIVE' || bike.listingStatus !== 'PUBLISHED') return false
+      if (campusId && bike.campusId !== campusId) return false
       if (category !== 'ALL' && bike.category !== category) return false
       if (
         normalizedQuery &&
@@ -155,6 +157,7 @@ export function BikesPage() {
 
   const buildDetailHref = (bike: BikeModel) => {
     const next = new URLSearchParams()
+    if (campusId) next.set('campusId', campusId)
     if (pickupStore) next.set('pickupStore', pickupStore)
     if (start) next.set('start', start)
     if (end) next.set('end', end)
@@ -287,6 +290,17 @@ export function BikesPage() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <select
+            value={campusId}
+            onChange={(event) => updateParam('campusId', event.target.value)}
+            className="h-10 rounded-control border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand-500"
+            aria-label="按校园筛选"
+          >
+            <option value="">全部校园</option>
+            {state.campuses.filter((campus) => campus.status === 'ACTIVE').map((campus) => (
+              <option key={campus.id} value={campus.id}>{campus.name}</option>
+            ))}
+          </select>
           <div className="relative min-w-52">
             <Search
               size={15}

@@ -170,6 +170,10 @@ export function BikeDetailPage() {
     navigate(`/booking/${bike.id}?${params.toString()}`)
   }
 
+  const owner = state.users.find((item) => item.id === bike.ownerId)
+  const campus = state.campuses.find((item) => item.id === bike.campusId)
+  const isPublished = bike.listingStatus === 'PUBLISHED'
+
   const relatedBikes = state.bikes
     .filter(
       (item) =>
@@ -217,6 +221,7 @@ export function BikeDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="brand">{CATEGORY_LABEL[bike.category]}</Badge>
               <Badge tone="outline">{bike.brand} · {bike.modelCode}</Badge>
+              <Badge tone="outline">{campus?.name}</Badge>
               <span className="text-xs text-ink-3">★ {bike.rating.toFixed(1)} · {bike.reviewCount} 条评价</span>
             </div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
@@ -254,6 +259,20 @@ export function BikeDetailPage() {
                 </div>
               )
             })}
+          </div>
+
+          <div className="mt-8 flex items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">
+                {owner?.name.slice(0, 1) ?? '车'}
+              </span>
+              <div>
+                <p className="text-xs text-ink-3">车主信息</p>
+                <p className="mt-0.5 text-sm font-medium text-ink">{owner?.name ?? '校园认证车主'}</p>
+                <p className="mt-0.5 text-xs text-ink-3">{campus?.name} · 平台认证车主</p>
+              </div>
+            </div>
+            <Badge tone="success">已认证</Badge>
           </div>
 
           <div className="mt-8">
@@ -402,10 +421,10 @@ export function BikeDetailPage() {
               fullWidth
               size="lg"
               onClick={handleBook}
-              disabled={!rangeValidation.valid || !availability?.available}
+              disabled={!isPublished || !rangeValidation.valid || !availability?.available}
               iconRight={<ArrowRight size={17} />}
             >
-              立即预订
+              {isPublished ? '立即预订' : '暂不可租'}
             </Button>
             <p className="mt-2 text-center text-[11px] text-ink-3">
               押金 {formatMoney(bike.pricing.depositCents)} · 可退

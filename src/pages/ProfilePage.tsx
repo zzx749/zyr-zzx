@@ -34,7 +34,7 @@ export function ProfilePage() {
     setResetOpen(false)
     toast({
       title: '演示数据已重置',
-      description: '已恢复初始账号、订单、优惠券与收藏。',
+      description: '已恢复初始账号、订单与收藏。',
       tone: 'info',
     })
     navigate('/', { replace: true })
@@ -108,7 +108,7 @@ export function ProfilePage() {
       <section className="surface-card p-5 sm:p-6">
         <h2 className="text-sm font-semibold text-ink">演示工具</h2>
         <p className="mt-1 text-xs leading-6 text-ink-3">
-          重置会恢复初始演示账号、订单、优惠券、收藏与预约占用。当前登录状态会退出。
+          重置会恢复初始演示账号、订单、收藏与预约占用。当前登录状态会退出。
         </p>
         <Button
           className="mt-4"

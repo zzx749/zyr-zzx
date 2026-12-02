@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   CreditCard,
+  RotateCcw,
   XCircle,
 } from 'lucide-react'
 import { ORDER_STATUS_META } from '@/domain/orderState'
@@ -15,6 +16,7 @@ const icons: Record<OrderStatus, typeof Clock3> = {
   PENDING_CONFIRMATION: Clock3,
   AWAITING_PICKUP: CalendarCheck2,
   IN_USE: Bike,
+  RETURN_REQUESTED: RotateCcw,
   COMPLETED: CheckCircle2,
   CANCELLED: XCircle,
 }

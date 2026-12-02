@@ -21,6 +21,7 @@ export const BLOCKING_ORDER_STATUSES: OrderStatus[] = [
   'PENDING_CONFIRMATION',
   'AWAITING_PICKUP',
   'IN_USE',
+  'RETURN_REQUESTED',
 ]
 
 export function isBlockingOrder(order: Order, now: Date = new Date()): boolean {

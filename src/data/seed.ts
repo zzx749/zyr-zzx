@@ -14,6 +14,20 @@ import type {
 } from '@/domain/types'
 import { createOrderNo } from '@/lib/id'
 import { bikes } from './bikes'
+import {
+  campuses,
+  createAnnouncements,
+  createAuditLogs,
+  createComplaints,
+  createMessages,
+  createRefunds,
+  createSettlements,
+  createWithdrawals,
+  pendingUser,
+  pendingVehicle,
+  platformRules,
+  staffUsers,
+} from './platformSeed'
 import { coupons } from './coupons'
 import { stores } from './stores'
 import { units } from './units'
@@ -255,6 +269,8 @@ function seedOrder(params: {
     id: `seed-order-${index}`,
     orderNo,
     userId: DEMO_USER_ID,
+    ownerId: 'user-demo',
+    campusId: bike.campusId,
     bikeModelId: bikeId,
     unitId,
     startDate,
@@ -407,10 +423,31 @@ export function createSeedState(now: Date = new Date()): PersistedStateV1 {
         passwordHash: DEMO_PASSWORD_HASH,
         passwordSalt: DEMO_PASSWORD_SALT,
         createdAt: '2026-01-01T09:00:00+08:00',
+        roles: ['TENANT', 'OWNER'],
+        activeIdentity: 'TENANT',
+        campusId: 'campus-main',
+        studentVerification: {
+          status: 'APPROVED',
+          studentNo: '20260001',
+          campusId: 'campus-main',
+          submittedAt: '2026-01-02T09:00:00+08:00',
+          reviewedAt: '2026-01-03T09:00:00+08:00',
+        },
+        ownerVerification: {
+          status: 'APPROVED',
+          campusId: 'campus-main',
+          submittedAt: '2026-01-02T09:00:00+08:00',
+          reviewedAt: '2026-01-03T09:00:00+08:00',
+        },
+        status: 'ACTIVE',
+        permissions: [],
       },
+      ...staffUsers,
+      pendingUser,
     ],
     sessionUserId: null,
-    bikes,
+    campuses,
+    bikes: [...bikes, pendingVehicle],
     stores,
     units,
     orders: createSeedOrders(now),
@@ -429,6 +466,14 @@ export function createSeedState(now: Date = new Date()): PersistedStateV1 {
         createdAt: now.toISOString(),
       },
     ],
+    complaints: createComplaints(now),
+    refunds: createRefunds(now),
+    withdrawals: createWithdrawals(now),
+    settlements: createSettlements(now),
+    announcements: createAnnouncements(now),
+    auditLogs: createAuditLogs(now),
+    messages: createMessages(now),
+    platformRules,
     updatedAt: now.toISOString(),
   }
 }

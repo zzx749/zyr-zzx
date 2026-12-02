@@ -55,7 +55,7 @@ export function RegisterPage() {
 
     toast({
       title: '注册成功',
-      description: '新客优惠券已放入你的账户。',
+      description: '欢迎使用绿行校园租赁。',
       tone: 'success',
     })
     navigate(redirect, { replace: true })
@@ -75,7 +75,7 @@ export function RegisterPage() {
               城市多一种走法。
             </h1>
             <p className="mt-4 text-sm leading-7 text-white/60">
-              注册即获得新客优惠券。日租、周租、月租，随时按你的生活节奏出发。
+              注册后可以完成学生认证，按日租、周租、月租预约校园车辆。
             </p>
           </div>
           <div className="rounded-2xl bg-white/8 p-5 text-sm leading-7 text-white/65">

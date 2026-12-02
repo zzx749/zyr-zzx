@@ -40,7 +40,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
   })
 
   const campus = state.campuses.find((item) => item.id === currentUser.campusId)
-  const loginPath = portal === 'owner' ? '/login' : portal === 'ops' ? '/ops/login' : '/admin/login'
+  const loginPath = portal === 'owner' ? '/login' : '/management/login'
 
   const handleLogout = () => {
     logout()

@@ -8,32 +8,27 @@ import { Logo } from '@/components/ui/Logo'
 import { useToast } from '@/components/ui/Toast'
 import { useAppData } from '@/features/appData/AppDataContext'
 
-type Portal = 'ops' | 'admin'
-
-const copy = {
-  ops: {
-    eyebrow: 'Campus operations',
-    title: '校园运营工作台',
-    description: '审核校园用户与车辆、处理订单和纠纷、查看本校运营数据。',
+const demoAccounts = [
+  {
+    role: '校园运营人员',
+    scope: '授权校园',
     phone: '13900000001',
     password: 'operator123',
-    demo: '东湖运营员',
+    hint: '审核本校用户与车辆、处理订单和纠纷',
   },
-  admin: {
-    eyebrow: 'Platform admin',
-    title: '平台管理控制台',
-    description: '管理校园、运营人员、权限、财务、结算与全平台规则。',
+  {
+    role: '平台超级管理员',
+    scope: '全平台',
     phone: '13900000000',
     password: 'admin1234',
-    demo: '平台管理员',
+    hint: '管理校园、人员、财务、结算和平台规则',
   },
-}
+]
 
-export function StaffLoginPage({ portal }: { portal: Portal }) {
+export function StaffLoginPage() {
   const { currentUser, login } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const data = copy[portal]
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -42,8 +37,14 @@ export function StaffLoginPage({ portal }: { portal: Portal }) {
   if (currentUser?.roles.includes('ADMIN')) {
     return <Navigate to="/admin" replace />
   }
-  if (portal === 'ops' && currentUser?.roles.includes('OPERATOR')) {
+  if (currentUser?.roles.includes('OPERATOR')) {
     return <Navigate to="/ops" replace />
+  }
+
+  const fillAccount = (account: (typeof demoAccounts)[number]) => {
+    setPhone(account.phone)
+    setPassword(account.password)
+    setError('')
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -58,17 +59,13 @@ export function StaffLoginPage({ portal }: { portal: Portal }) {
       return
     }
 
-    if (portal === 'admin' && result.role !== 'ADMIN') {
-      setError('该账号没有平台管理权限。')
-      return
-    }
-    if (portal === 'ops' && result.role !== 'OPERATOR' && result.role !== 'ADMIN') {
-      setError('该账号没有校园运营权限。')
+    if (result.role !== 'ADMIN' && result.role !== 'OPERATOR') {
+      setError('该账号不是管理端账号，请使用用户端登录。')
       return
     }
 
     toast({ title: '登录成功', tone: 'success' })
-    navigate(portal === 'admin' ? '/admin' : '/ops', { replace: true })
+    navigate(result.role === 'ADMIN' ? '/admin' : '/ops', { replace: true })
   }
 
   return (
@@ -79,30 +76,44 @@ export function StaffLoginPage({ portal }: { portal: Portal }) {
             <div className="[&_span]:text-white">
               <Logo />
             </div>
-            <BadgeLike>{data.eyebrow}</BadgeLike>
+            <BadgeLike>CAMPUS MANAGEMENT</BadgeLike>
             <h1 className="mt-5 text-3xl font-semibold leading-tight sm:text-4xl">
-              {data.title}
+              绿行管理平台
             </h1>
-            <p className="mt-4 text-sm leading-7 text-white/60">{data.description}</p>
-            <div className="mt-8 rounded-2xl bg-white/8 p-5">
-              <p className="text-xs text-white/50">演示账号 · {data.demo}</p>
-              <p className="num mt-2 text-lg font-semibold">{data.phone}</p>
-              <p className="num text-sm text-white/65">{data.password}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setPhone(data.phone)
-                  setPassword(data.password)
-                  setError('')
-                }}
-                className="mt-4 rounded-control bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/15"
-              >
-                填入演示账号
-              </button>
+            <p className="mt-4 max-w-md text-sm leading-7 text-white/60">
+              统一管理校园用户、车辆、租赁订单、财务结算及平台运营。
+            </p>
+
+            <div className="mt-8 space-y-3">
+              {demoAccounts.map((account) => (
+                <div key={account.phone} className="rounded-2xl bg-white/8 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-white">{account.role}</p>
+                    <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] text-white/60">
+                      {account.scope}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-5 text-white/45">
+                    {account.hint}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                    <span className="num text-white/85">{account.phone}</span>
+                    <span className="num text-white/45">{account.password}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fillAccount(account)}
+                    className="mt-3 rounded-control bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-white/15"
+                  >
+                    填入该账号
+                  </button>
+                </div>
+              ))}
             </div>
+
             <Link
               to="/"
-              className="mt-8 inline-flex items-center gap-1.5 text-xs text-white/50 hover:text-white"
+              className="mt-7 inline-flex items-center gap-1.5 text-xs text-white/50 hover:text-white"
             >
               <ArrowLeft size={13} />
               返回用户端
@@ -114,20 +125,24 @@ export function StaffLoginPage({ portal }: { portal: Portal }) {
               <ShieldCheck size={15} />
               工作人员入口
             </div>
-            <h2 className="mt-3 text-2xl font-semibold text-ink">
-              {portal === 'admin' ? '管理员登录' : '运营人员登录'}
-            </h2>
-            <p className="mt-2 text-sm text-ink-2">
-              此入口仅限平台工作人员使用，普通用户请返回用户端登录。
+            <h2 className="mt-3 text-2xl font-semibold text-ink">管理端登录</h2>
+            <p className="mt-2 text-sm leading-7 text-ink-2">
+              校园运营人员与平台超级管理员统一登录，根据账号权限进入对应管理工作台。
             </p>
 
-            <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
+            {currentUser ? (
+              <div className="mt-4 rounded-xl border border-brand-100 bg-brand-50/60 px-4 py-3 text-xs leading-6 text-brand-900/75">
+                当前已登录用户端账号：{currentUser.name}。使用管理账号登录后，将切换为对应管理角色。
+              </div>
+            ) : null}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
               <Input
-                label="手机号"
+                label="手机号 / 账号"
                 type="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
-                placeholder="请输入工作人员手机号"
+                placeholder="请输入管理端账号"
                 leadingIcon={<Phone size={16} />}
               />
               <Input
@@ -139,19 +154,29 @@ export function StaffLoginPage({ portal }: { portal: Portal }) {
                 leadingIcon={<LockKeyhole size={16} />}
               />
               {error ? <p className="text-xs text-danger">{error}</p> : null}
-              <Button type="submit" fullWidth size="lg" loading={submitting} iconRight={<ArrowRight size={16} />}>
-                进入{portal === 'admin' ? '管理端' : '运营端'}
+              <Button
+                type="submit"
+                fullWidth
+                size="lg"
+                loading={submitting}
+                iconRight={<ArrowRight size={16} />}
+              >
+                登录管理端
               </Button>
             </form>
 
             <div className="mt-6 flex flex-wrap justify-center gap-4 border-t border-line pt-4 text-xs text-ink-3">
-              <Link to="/login" className="hover:text-brand-700">
-                用户登录
+              <Link to="/login" className="font-medium text-brand-700 hover:underline">
+                用户端登录
               </Link>
-              <Link to={portal === 'admin' ? '/ops/login' : '/admin/login'} className="hover:text-brand-700">
-                {portal === 'admin' ? '运营端入口' : '管理端入口'}
+              <Link to="/" className="hover:text-brand-700">
+                返回用户端首页
               </Link>
             </div>
+
+            <p className="mt-4 text-center text-[11px] leading-5 text-ink-3">
+              运营人员只能访问授权校园；超级管理员拥有全平台权限。账号角色由登录账号决定，不能在前端切换。
+            </p>
           </div>
         </div>
       </Container>

@@ -27,6 +27,12 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  if (currentUser?.roles.includes('ADMIN')) {
+    return <Navigate to="/admin" replace />
+  }
+  if (currentUser?.roles.includes('OPERATOR')) {
+    return <Navigate to="/ops" replace />
+  }
   if (currentUser) {
     return <Navigate to={redirect} replace />
   }
@@ -182,11 +188,8 @@ export function LoginPage() {
           </p>
 
           <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-ink-3">
-            <Link to="/ops/login" className="hover:text-brand-700">
-              校园运营入口
-            </Link>
-            <Link to="/admin/login" className="hover:text-brand-700">
-              平台管理入口
+            <Link to="/management/login" className="font-medium text-brand-700 hover:underline">
+              管理端入口
             </Link>
           </div>
         </div>

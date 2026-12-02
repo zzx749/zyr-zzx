@@ -1,8 +1,8 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppProviders } from './providers'
 import { SiteLayout } from './SiteLayout'
 import { RequireAuth } from '@/components/auth/RequireAuth'
-import { RequirePermission, RequireStaff } from '@/components/auth/RequireStaff'
+import { RequireOwner, RequirePermission, RequireStaff } from '@/components/auth/RequireStaff'
 import { AccountLayout } from '@/components/layout/AccountLayout'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { OpsLayout } from '@/components/layout/OpsLayout'
@@ -94,41 +94,54 @@ export function App() {
             <Route path="owner" element={<OwnerLayout />}>
               <Route index element={<OwnerDashboardPage />} />
               <Route path="verification" element={<OwnerVerificationPage />} />
-              <Route path="vehicles" element={<OwnerVehiclesPage />} />
-              <Route path="vehicles/new" element={<OwnerVehicleFormPage />} />
-              <Route path="vehicles/:bikeId" element={<OwnerVehicleFormPage />} />
-              <Route path="listings" element={<OwnerListingsPage />} />
-              <Route path="orders" element={<OwnerOrdersPage />} />
-              <Route path="orders/:orderId" element={<OwnerOrderDetailPage />} />
-              <Route path="handover" element={<OwnerHandoverPage />} />
-              <Route path="earnings" element={<OwnerEarningsPage />} />
+              <Route element={<RequireOwner />}>
+                <Route path="vehicles" element={<OwnerVehiclesPage />} />
+                <Route path="vehicles/new" element={<OwnerVehicleFormPage />} />
+                <Route path="vehicles/:bikeId" element={<OwnerVehicleFormPage />} />
+                <Route path="listings" element={<OwnerListingsPage />} />
+                <Route path="orders" element={<OwnerOrdersPage />} />
+                <Route path="orders/:orderId" element={<OwnerOrderDetailPage />} />
+                <Route path="handover" element={<OwnerHandoverPage />} />
+                <Route path="earnings" element={<OwnerEarningsPage />} />
                 <Route path="withdrawals" element={<OwnerEarningsPage />} />
-              <Route path="messages" element={<MessagesPage embedded />} />
-              <Route path="disputes" element={<OwnerDisputesPage />} />
+                <Route path="messages" element={<MessagesPage embedded />} />
+                <Route path="disputes" element={<OwnerDisputesPage />} />
+              </Route>
             </Route>
           </Route>
 
-          <Route path="ops/login" element={<StaffLoginPage portal="ops" />} />
+          <Route path="management/login" element={<StaffLoginPage />} />
+          <Route path="ops/login" element={<Navigate to="/management/login" replace />} />
           <Route element={<RequireStaff portal="ops" />}>
             <Route path="ops" element={<OpsLayout />}>
               <Route index element={<OpsDashboardPage />} />
-              <Route path="users" element={<OpsUsersPage />} />
-              <Route path="vehicles" element={<OpsVehiclesPage />} />
-              <Route path="listings" element={<OpsVehiclesPage listingOnly />} />
-              <Route path="orders" element={<OpsOrdersPage />} />
-              <Route path="orders/:orderId" element={<OpsOrderDetailPage />} />
-              <Route path="handovers" element={<OpsHandoversPage />} />
-              <Route path="complaints" element={<OpsComplaintsPage />} />
+              <Route element={<RequirePermission permission="users" />}>
+                <Route path="users" element={<OpsUsersPage />} />
+              </Route>
+              <Route element={<RequirePermission permission="vehicles" />}>
+                <Route path="vehicles" element={<OpsVehiclesPage />} />
+                <Route path="listings" element={<OpsVehiclesPage listingOnly />} />
+              </Route>
+              <Route element={<RequirePermission permission="orders" />}>
+                <Route path="orders" element={<OpsOrdersPage />} />
+                <Route path="orders/:orderId" element={<OpsOrderDetailPage />} />
+                <Route path="handovers" element={<OpsHandoversPage />} />
+              </Route>
+              <Route element={<RequirePermission permission="complaints" />}>
+                <Route path="complaints" element={<OpsComplaintsPage />} />
+              </Route>
               <Route element={<RequirePermission permission="refunds" />}>
                 <Route path="refunds" element={<OpsRefundsPage />} />
               </Route>
               <Route path="stats" element={<OpsStatsPage />} />
-              <Route path="announcements" element={<OpsAnnouncementsPage />} />
+              <Route element={<RequirePermission permission="announcements" />}>
+                <Route path="announcements" element={<OpsAnnouncementsPage />} />
+              </Route>
               <Route path="logs" element={<OpsLogsPage />} />
             </Route>
           </Route>
 
-          <Route path="admin/login" element={<StaffLoginPage portal="admin" />} />
+          <Route path="admin/login" element={<Navigate to="/management/login" replace />} />
           <Route element={<RequireStaff portal="admin" />}>
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />

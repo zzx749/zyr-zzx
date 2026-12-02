@@ -8,10 +8,9 @@ export function RequireStaff({ portal }: { portal: 'ops' | 'admin' }) {
   const location = useLocation()
 
   if (!currentUser) {
-    const login = portal === 'admin' ? '/admin/login' : '/ops/login'
     return (
       <Navigate
-        to={`${login}?redirect=${encodeURIComponent(location.pathname + location.search)}`}
+        to={`/management/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
         replace
       />
     )
@@ -44,8 +43,8 @@ export function RequireStaff({ portal }: { portal: 'ops' | 'admin' }) {
           title="没有校园运营权限"
           description="请使用校园运营账号登录。"
           action={
-            <ButtonLink to="/ops/login" variant="secondary" size="sm">
-              运营人员登录
+            <ButtonLink to="/management/login" variant="secondary" size="sm">
+              管理端登录
             </ButtonLink>
           }
         />
@@ -72,6 +71,20 @@ export function RequirePermission({ permission }: { permission: string }) {
         }
       />
     )
+  }
+
+  return <Outlet />
+}
+
+export function RequireOwner() {
+  const { currentUser } = useAppData()
+
+  if (!currentUser) return <Navigate to="/login" replace />
+  if (
+    !currentUser.roles.includes('OWNER') ||
+    currentUser.ownerVerification.status !== 'APPROVED'
+  ) {
+    return <Navigate to="/owner/verification" replace />
   }
 
   return <Outlet />

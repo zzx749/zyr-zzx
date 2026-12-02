@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #e7efe9;
+  --color-brand-100: #d3e3d9;
+  --color-brand-200: #b4d1c1;
+  --color-brand-300: #8fb9a3;
+  --color-brand-400: #619b82;
+  --color-brand-500: #43876d;
+  --color-brand-600: #347b61;
+  --color-brand-700: #2c6a54;
+  --color-brand-800: #245846;
+  --color-brand-900: #1c4638;
+
+  --color-warm-50: #f6f5ef;
+  --color-warm-100: #eeede4;
+  --color-warm-200: #e3e1d4;
+  --color-warm-300: #d4d1c0;
+
+  --color-ink: #242b29;
+  --color-ink-2: #5b6662;
+  --color-ink-3: #7c8782;
+  --color-line: #dde3de;
+  --color-line-strong: #c9d2cc;
+
+  --color-success: #2f7d5c;
+  --color-warning: #a86a12;
+  --color-danger: #b4453c;
+  --color-info: #3b6e8f;
+  --color-rating: #c98a2e;
+
+  --font-sans: "MiSans", "HarmonyOS Sans SC", "PingFang SC",
+    "Noto Sans SC", "Microsoft YaHei", sans-serif;
+
+  --radius-card: 1rem;
+  --radius-control: 0.625rem;
+
+  --shadow-card: 0 1px 2px rgba(36, 43, 41, 0.04),
+    0 8px 24px rgba(36, 43, 41, 0.06);
+  --shadow-float: 0 16px 48px rgba(36, 43, 41, 0.12);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-warm-50);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-brand-100);
+    color: var(--color-brand-900);
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(52, 123, 97, 0.25);
+    border-color: var(--color-brand-600);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  input[type="date"] {
+    color-scheme: light;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .page-shell {
+    @apply mx-auto w-full max-w-[1200px] px-5 sm:px-6 lg:px-8;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .surface-card {
+    @apply rounded-2xl border border-line bg-white;
+  }
+}

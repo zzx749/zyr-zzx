@@ -1,0 +1,108 @@
+import {
+  ClipboardList,
+  Heart,
+  LifeBuoy,
+  LogOut,
+  Store,
+  Ticket,
+  UserRound,
+} from 'lucide-react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/Button'
+import { Container } from '@/components/ui/Container'
+import { useToast } from '@/components/ui/Toast'
+import { useAppData } from '@/features/appData/AppDataContext'
+import { cn } from '@/lib/cn'
+
+const accountNav = [
+  { to: '/account', label: '个人中心', icon: UserRound, end: true },
+  { to: '/account/orders', label: '我的订单', icon: ClipboardList },
+  { to: '/account/profile', label: '个人资料', icon: UserRound },
+  { to: '/account/favorites', label: '我的收藏', icon: Heart },
+  { to: '/coupons', label: '优惠券', icon: Ticket },
+  { to: '/support', label: '帮助与客服', icon: LifeBuoy },
+  { to: '/demo/store', label: '演示门店', icon: Store },
+]
+
+export function AccountLayout() {
+  const { currentUser, logout, getUserOrders } = useAppData()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const orders = getUserOrders()
+
+  if (!currentUser) return null
+
+  const handleLogout = () => {
+    logout()
+    toast({ title: '已退出登录', tone: 'info' })
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <Container className="py-8 sm:py-12">
+      <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="h-fit rounded-2xl border border-line bg-white p-4 lg:sticky lg:top-24">
+          <div className="flex items-center gap-3 border-b border-line px-2 pb-4">
+            <span className="flex size-12 items-center justify-center rounded-full bg-brand-50 text-lg font-semibold text-brand-700">
+              {currentUser.name.slice(0, 1)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">
+                {currentUser.name}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-3">{currentUser.phone}</p>
+            </div>
+          </div>
+
+          <nav
+            className="mt-3 grid grid-cols-2 gap-1 lg:block lg:space-y-1"
+            aria-label="个人中心导航"
+          >
+            {accountNav.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition',
+                      isActive
+                        ? 'bg-brand-50 font-medium text-brand-800'
+                        : 'text-ink-2 hover:bg-warm-50 hover:text-ink',
+                    )
+                  }
+                >
+                  <Icon size={16} />
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === '/account/orders' && orders.length > 0 ? (
+                    <span className="rounded-full bg-warm-100 px-1.5 py-0.5 text-[10px] text-ink-2">
+                      {orders.length}
+                    </span>
+                  ) : null}
+                </NavLink>
+              )
+            })}
+          </nav>
+
+          <div className="mt-4 border-t border-line pt-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              fullWidth
+              onClick={handleLogout}
+              iconLeft={<LogOut size={15} />}
+            >
+              退出登录
+            </Button>
+          </div>
+        </aside>
+
+        <div className="min-w-0">
+          <Outlet />
+        </div>
+      </div>
+    </Container>
+  )
+}

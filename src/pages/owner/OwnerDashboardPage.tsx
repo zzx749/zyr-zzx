@@ -15,12 +15,34 @@ export function OwnerDashboardPage() {
   const vehicles = state.bikes.filter((bike) => bike.ownerId === currentUser.id)
   const orders = state.orders.filter((order) => order.ownerId === currentUser.id)
   const activeOrders = orders.filter((order) =>
-    ['PENDING_CONFIRMATION', 'PENDING_PAYMENT', 'AWAITING_PICKUP', 'IN_USE', 'RETURN_REQUESTED'].includes(order.status),
+    [
+      'PENDING_OWNER_ACCEPTANCE',
+      'PENDING_PAYMENT',
+      'PENDING_CONFIRMATION',
+      'AWAITING_PICKUP',
+      'IN_USE',
+      'RETURN_REQUESTED',
+    ].includes(order.status),
   )
   const completed = orders.filter((order) => order.status === 'COMPLETED')
   const gross = completed.reduce((sum, order) => sum + order.quote.amountDueCents, 0)
-  const commission = Math.round(gross * state.platformRules.commissionRate)
-  const net = gross - commission
+  const commission = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.commissionCents ??
+        Math.round(order.quote.amountDueCents * state.platformRules.commissionRate)),
+    0,
+  )
+  const net = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.ownerReceivableCents ??
+        Math.round(
+          order.quote.amountDueCents *
+            (1 - state.platformRules.commissionRate),
+        )),
+    0,
+  )
   const pendingSettlement = state.settlements
     .filter((item) => item.ownerId === currentUser.id && item.status === 'PENDING')
     .reduce((sum, item) => sum + item.amountCents, 0)

@@ -11,15 +11,27 @@ import { useToast } from '@/components/ui/Toast'
 import { formatDateRange } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import { ORDER_STATUS_META } from '@/domain/orderState'
-import type { OrderStatus } from '@/domain/types'
+import { formatShanghaiDateTime } from '@/domain/rentalTime'
+import type { Order, OrderStatus } from '@/domain/types'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 type OwnerTab = 'ALL' | OrderStatus
+
+function scheduleText(order: Order): string {
+  if (order.startAt && order.endAt) {
+    return `${formatShanghaiDateTime(order.startAt) ?? order.startAt} — ${
+      formatShanghaiDateTime(order.endAt) ?? order.endAt
+    }`
+  }
+  return formatDateRange(order.startDate, order.endDate)
+}
 
 export function OwnerOrdersPage() {
   const {
     state,
     currentUser,
+    acceptRentalRequest,
+    rejectRentalRequest,
     confirmOrder,
     ownerRejectOrder,
     pickupOrder,
@@ -34,11 +46,14 @@ export function OwnerOrdersPage() {
     .filter((order) => order.ownerId === currentUser.id)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
   const tabsOrder: OrderStatus[] = [
-    'PENDING_CONFIRMATION',
+    'PENDING_OWNER_ACCEPTANCE',
     'PENDING_PAYMENT',
+    'PENDING_CONFIRMATION',
     'AWAITING_PICKUP',
     'IN_USE',
     'RETURN_REQUESTED',
+    'REJECTED',
+    'PAYMENT_EXPIRED',
     'COMPLETED',
     'CANCELLED',
   ]
@@ -63,7 +78,7 @@ export function OwnerOrdersPage() {
       <PortalPageHeader
         eyebrow="Owner orders"
         title="租赁订单管理"
-        description="确认租赁申请、交车、处理续租与还车。车主只能操作自己车辆的订单。"
+        description="处理新的预约申请、确认交车、续租与还车。车主只能操作自己车辆的订单。"
         actions={<Badge tone="brand" icon={<ClipboardList size={12} />}>{orders.length} 笔订单</Badge>}
       />
 
@@ -105,17 +120,70 @@ export function OwnerOrdersPage() {
                       </div>
                       <p className="mt-1 text-sm font-semibold text-ink">{bike?.name} · {order.renter.name}</p>
                       <p className="mt-1 text-xs text-ink-3">
-                        {formatDateRange(order.startDate, order.endDate)} · {order.rentalDays} 天
+                        {scheduleText(order)}
                       </p>
                       <p className="mt-1 text-xs text-ink-3">租客手机：{order.renter.phone}</p>
                       <p className="mt-1 text-sm font-medium text-brand-700">
                         {formatMoney(order.quote.amountDueCents)}
                       </p>
+                      {order.status === 'PENDING_PAYMENT' &&
+                      order.schemaVersion === 2 &&
+                      order.paymentDeadline ? (
+                        <p className="mt-1 text-[11px] text-warning">
+                          支付截止：
+                          {formatShanghaiDateTime(order.paymentDeadline)}
+                        </p>
+                      ) : null}
+                      {pendingExtension ? (
+                        <p className="mt-1 text-[11px] text-warning">
+                          续租申请：
+                          {pendingExtension.oldEndAt
+                            ? formatShanghaiDateTime(pendingExtension.oldEndAt)
+                            : pendingExtension.oldEndDate}
+                          {' → '}
+                          {pendingExtension.newEndAt
+                            ? formatShanghaiDateTime(pendingExtension.newEndAt)
+                            : pendingExtension.newEndDate}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2 lg:justify-end">
-                    {order.status === 'PENDING_CONFIRMATION' ? (
+                    {order.schemaVersion === 2 &&
+                    order.status === 'PENDING_OWNER_ACCEPTANCE' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            run('已接受预约申请', () =>
+                              acceptRentalRequest(order.id),
+                            )
+                          }
+                          iconLeft={<Check size={14} />}
+                        >
+                          接受预约
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            run('已拒绝预约申请', () =>
+                              rejectRentalRequest(order.id),
+                            )
+                          }
+                          iconLeft={<X size={14} />}
+                        >
+                          拒绝
+                        </Button>
+                      </>
+                    ) : null}
+                    {order.schemaVersion === 2 &&
+                    order.status === 'PENDING_PAYMENT' ? (
+                      <Badge tone="warning">等待租客支付</Badge>
+                    ) : null}
+                    {order.schemaVersion !== 2 &&
+                    order.status === 'PENDING_CONFIRMATION' ? (
                       <>
                         <Button
                           size="sm"

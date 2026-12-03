@@ -11,7 +11,17 @@ export function AdminDashboardPage() {
   const orders = state.orders
   const completed = orders.filter((order) => order.status === 'COMPLETED')
   const transaction = completed.reduce((sum, order) => sum + order.quote.amountDueCents, 0)
-  const commission = Math.round(transaction * state.platformRules.commissionRate)
+  const commission = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.commissionCents ??
+        Math.round(
+          order.quote.amountDueCents *
+            (state.campuses.find((campus) => campus.id === order.campusId)
+              ?.commissionRate ?? state.platformRules.commissionRate),
+        )),
+    0,
+  )
   const pendingSettlement = state.settlements
     .filter((item) => item.status === 'PENDING')
     .reduce((sum, item) => sum + item.amountCents, 0)

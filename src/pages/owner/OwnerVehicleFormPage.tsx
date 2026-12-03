@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Save } from 'lucide-react'
 import { PortalPageHeader } from '@/components/portal/PortalPageHeader'
+import { PhotoUpload } from '@/components/order/PhotoUpload'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -35,10 +36,23 @@ export function OwnerVehicleFormPage() {
   const [rangeKm, setRangeKm] = useState(String(existing?.rangeKm ?? 60))
   const [battery, setBattery] = useState(existing?.batteryCapacity ?? '48V / 20Ah')
   const [topSpeed, setTopSpeed] = useState(String(existing?.topSpeedKmh ?? 25))
+  const [hourly, setHourly] = useState(
+    existing?.pricing.hourlyCents ? String(existing.pricing.hourlyCents / 100) : '',
+  )
+  const [halfDay, setHalfDay] = useState(
+    existing?.pricing.halfDayCents ? String(existing.pricing.halfDayCents / 100) : '',
+  )
   const [daily, setDaily] = useState(String((existing?.pricing.dailyCents ?? 5000) / 100))
   const [weekly, setWeekly] = useState(String((existing?.pricing.weeklyCents ?? 28000) / 100))
   const [monthly, setMonthly] = useState(String((existing?.pricing.monthlyCents ?? 76000) / 100))
   const [deposit, setDeposit] = useState(String((existing?.pricing.depositCents ?? 60000) / 100))
+  const [minDays, setMinDays] = useState(String(existing?.minRentalDays ?? 1))
+  const [maxDays, setMaxDays] = useState(String(existing?.maxRentalDays ?? 90))
+  const [availableFrom, setAvailableFrom] = useState(existing?.availableFrom ?? '')
+  const [availableTo, setAvailableTo] = useState(existing?.availableTo ?? '')
+  const [images, setImages] = useState<string[]>(
+    existing?.images.filter((image) => !image.includes('placeholder')) ?? [],
+  )
   const [campusId, setCampusId] = useState(existing?.campusId ?? currentUser?.campusId ?? state.campuses[0]?.id ?? '')
   const [error, setError] = useState('')
 
@@ -57,6 +71,18 @@ export function OwnerVehicleFormPage() {
       setError('请填写车辆名称和型号。')
       return
     }
+    if (Number(daily) <= 0 || Number(weekly) <= 0 || Number(monthly) <= 0) {
+      setError('请填写有效的日租、周租和月租价格。')
+      return
+    }
+    if (Number(minDays) < 1 || Number(maxDays) < Number(minDays)) {
+      setError('最长租期不能小于最短租期。')
+      return
+    }
+    if (availableFrom && availableTo && availableFrom > availableTo) {
+      setError('可租开始日期不能晚于结束日期。')
+      return
+    }
     const input = {
       name,
       brand: brand || '个人车主',
@@ -66,10 +92,18 @@ export function OwnerVehicleFormPage() {
       rangeKm: Number(rangeKm) || 0,
       batteryCapacity: battery,
       topSpeedKmh: Number(topSpeed) || 25,
+      hourlyCents: hourly ? Math.round(Number(hourly) * 100) : undefined,
+      halfDayCents: halfDay ? Math.round(Number(halfDay) * 100) : undefined,
       dailyCents: Math.round(Number(daily) * 100),
       weeklyCents: Math.round(Number(weekly) * 100),
       monthlyCents: Math.round(Number(monthly) * 100),
       depositCents: Math.round(Number(deposit) * 100),
+      minRentalDays: Number(minDays),
+      maxRentalDays: Number(maxDays),
+      availableFrom: availableFrom || undefined,
+      availableTo: availableTo || undefined,
+      images,
+      coverImage: images[0],
       campusId,
     }
     const result = isEdit && existing
@@ -138,13 +172,36 @@ export function OwnerVehicleFormPage() {
           />
         </div>
 
+        <PhotoUpload
+          value={images}
+          onChange={setImages}
+          max={4}
+          label="车辆照片"
+          hint="建议上传车辆外观、车牌附近与仪表照片；未上传时使用平台示意图。"
+        />
+
         <div>
           <h2 className="text-sm font-semibold text-ink">出租价格</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+          <div className="mt-3 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <Input label="小时租（元）" type="number" value={hourly} onChange={(e) => setHourly(e.target.value)} placeholder="选填" />
+            <Input label="半日租（元）" type="number" value={halfDay} onChange={(e) => setHalfDay(e.target.value)} placeholder="选填" />
             <Input label="日租（元）" type="number" value={daily} onChange={(e) => setDaily(e.target.value)} />
             <Input label="周租（元）" type="number" value={weekly} onChange={(e) => setWeekly(e.target.value)} />
             <Input label="月租（元）" type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
             <Input label="押金（元）" type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+          </div>
+        </div>
+
+        <div>
+          <h2 className="text-sm font-semibold text-ink">可租时间</h2>
+          <p className="mt-1 text-xs leading-5 text-ink-3">
+            设置最短、最长租期和可租日期范围；留空表示不限。租客只能预约该范围内的日期。
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+            <Input label="最短租期（天）" type="number" min="1" value={minDays} onChange={(e) => setMinDays(e.target.value)} />
+            <Input label="最长租期（天）" type="number" min="1" max="90" value={maxDays} onChange={(e) => setMaxDays(e.target.value)} />
+            <Input label="可租开始日期" type="date" value={availableFrom} onChange={(e) => setAvailableFrom(e.target.value)} />
+            <Input label="可租结束日期" type="date" min={availableFrom || undefined} value={availableTo} onChange={(e) => setAvailableTo(e.target.value)} />
           </div>
         </div>
 

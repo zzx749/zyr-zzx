@@ -54,7 +54,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="[&_span]:text-ink">
-              <Logo />
+              <Logo to="/app" />
             </div>
             <span className="hidden h-5 w-px bg-line sm:block" />
             <span className="hidden text-xs font-medium text-ink-3 sm:block">
@@ -67,7 +67,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
               {portal === 'admin' ? '全平台' : campus?.name ?? '未绑定校园'}
             </Badge>
             <Link
-              to="/"
+              to="/app"
               className="hidden items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink sm:flex"
             >
               <ChevronLeft size={13} />
@@ -165,7 +165,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
             </nav>
             <div className="mt-4 border-t border-line pt-3">
               <Link
-                to="/"
+                to="/app"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink"
               >
                 <ChevronLeft size={14} />

@@ -5,60 +5,85 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Clock3,
   Info,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
-import { DateRangeCalendar, type CalendarRange } from '@/components/booking/DateRangeCalendar'
+import {
+  DateRangeCalendar,
+  type CalendarRange,
+} from '@/components/booking/DateRangeCalendar'
+import { PriceBreakdown } from '@/components/booking/PriceBreakdown'
 import { Badge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input } from '@/components/ui/Input'
 import { Price } from '@/components/ui/Price'
-import { PriceBreakdown } from '@/components/booking/PriceBreakdown'
 import { Select } from '@/components/ui/Select'
 import { Stepper } from '@/components/ui/Stepper'
-import { Tabs } from '@/components/ui/Tabs'
 import { useToast } from '@/components/ui/Toast'
+import { getVehicleAvailability } from '@/domain/availability'
 import {
   addDaysToDateString,
-  eachDateInRentalRange,
-  formatDateRange,
   todayString,
-  validateRentalRange,
 } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
-import { calculateQuote } from '@/domain/pricing'
-import { getDayAvailability, checkAvailability } from '@/domain/availability'
-import type { BookingDraft } from '@/domain/types'
+import {
+  buildPlanOptions,
+  createOrderPricingSnapshot,
+  type PlanOption,
+} from '@/domain/pricing'
+import { RENTAL_PLAN_LABELS } from '@/domain/rentalConfig'
+import {
+  formatShanghaiDateTime,
+  getShanghaiDateString,
+  parseShanghaiDateTime,
+  validateRentalWindow,
+} from '@/domain/rentalTime'
+import type { ISODateTime } from '@/domain/types'
 import {
   clearBookingDraft,
   loadBookingDraft,
   saveBookingDraft,
 } from '@/features/booking/bookingDraft'
 import { useAppData } from '@/features/appData/AppDataContext'
-
-type PlanTab = 'DAY' | 'WEEK' | 'MONTH'
+import { cn } from '@/lib/cn'
 
 const steps = [
-  { label: '车辆与门店', description: '确认车型、取还门店和日期' },
-  { label: '租赁方案', description: '周期与保险' },
-  { label: '确认订单', description: '租车人信息与费用确认' },
+  { label: '车辆与时间', description: '确认车型、精确时间与可租状态' },
+  { label: '套餐方案', description: '选择套餐组合与保险' },
+  { label: '提交申请', description: '租车人信息与费用确认' },
 ]
+
+const timeOptions = Array.from({ length: 48 }, (_, index) => {
+  const hour = Math.floor(index / 2)
+  const minute = index % 2 === 0 ? '00' : '30'
+  const value = `${String(hour).padStart(2, '0')}:${minute}`
+  return { value, label: value }
+})
 
 function isValidStep(value: number): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3
+}
+
+function describeOption(option: PlanOption): string {
+  return option.items
+    .map((item) => {
+      if (item.plan === 'HOUR') {
+        return `${item.billedHours} 小时`
+      }
+      return `${item.blocks} ${RENTAL_PLAN_LABELS[item.plan]}`
+    })
+    .join(' + ')
 }
 
 export function BookingPage() {
   const { bikeId } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  const {
-    state,
-    currentUser,
-    createOrder,
-  } = useAppData()
+  const { state, currentUser, createRentalRequest } = useAppData()
   const { toast } = useToast()
   const now = useMemo(() => new Date(), [])
   const today = todayString(now)
@@ -70,23 +95,38 @@ export function BookingPage() {
 
   const queryStart = searchParams.get('start')
   const queryEnd = searchParams.get('end')
-  const queryPickup = searchParams.get('pickup')
-  const queryReturn = searchParams.get('return')
   const queryStep = Number(searchParams.get('step'))
 
-  const defaultStart = queryStart ?? draft?.startDate ?? today
-  const defaultEnd = queryEnd ?? draft?.endDate ?? addDaysToDateString(today, 4)
-  const defaultPickup =
-    queryPickup ?? draft?.pickupStoreId ?? state.stores[0]?.id ?? ''
-  const defaultReturn =
-    queryReturn ?? draft?.returnStoreId ?? defaultPickup
+  const draftStartDate = draft?.startAt
+    ? getShanghaiDateString(draft.startAt)
+    : null
+  const draftEndDate = draft?.endAt
+    ? getShanghaiDateString(draft.endAt)
+    : null
+  const draftStartTime = draft?.startAt
+    ? formatShanghaiDateTime(draft.startAt)?.slice(11, 16)
+    : null
+  const draftEndTime = draft?.endAt
+    ? formatShanghaiDateTime(draft.endAt)?.slice(11, 16)
+    : null
+
+  const defaultStart =
+    queryStart ??
+    draftStartDate ??
+    draft?.startDate ??
+    addDaysToDateString(today, 1)
+  const defaultEnd =
+    queryEnd ?? draftEndDate ?? draft?.endDate ?? defaultStart
 
   const [startDate, setStartDate] = useState(defaultStart)
-  const [endDate, setEndDate] = useState(defaultEnd)
-  const [pickupStoreId, setPickupStoreId] = useState(defaultPickup)
-  const [returnStoreId, setReturnStoreId] = useState(defaultReturn)
+  const [endDate, setEndDate] = useState(defaultEnd || defaultStart)
+  const [startTime, setStartTime] = useState(draftStartTime ?? '10:00')
+  const [endTime, setEndTime] = useState(draftEndTime ?? '12:00')
   const [insuranceSelected, setInsuranceSelected] = useState(
     draft?.insuranceSelected ?? false,
+  )
+  const [selectedPlanId, setSelectedPlanId] = useState(
+    draft?.selectedPlanId ?? '',
   )
   const [step, setStep] = useState<1 | 2 | 3>(
     isValidStep(queryStep) ? queryStep : (draft?.step ?? 1),
@@ -106,60 +146,80 @@ export function BookingPage() {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const rangeValidation = validateRentalRange(startDate, endDate, now)
-  const range: CalendarRange = { startDate, endDate }
-  const rangeLabel =
-    startDate && endDate
-      ? formatDateRange(startDate, endDate)
-      : '请选择完整日期'
-
-  const availability = useMemo(() => {
-    if (!bike || !pickupStoreId || !rangeValidation.valid) return null
-    return checkAvailability({
-      modelId: bike.id,
-      storeId: pickupStoreId,
-      startDate,
-      endDate,
-      units: state.units,
-      stores: state.stores,
-      orders: state.orders,
-      seedReservations: state.seedReservations,
-      now,
-    })
-  }, [
-    bike,
-    endDate,
-    now,
-    pickupStoreId,
-    rangeValidation.valid,
-    startDate,
-    state.orders,
-    state.seedReservations,
-    state.stores,
-    state.units,
-  ])
-
-  const quote =
-    bike && rangeValidation.valid
-      ? calculateQuote({
-          bike,
-          rentalDays: rangeValidation.days,
-          insuranceSelected,
-          isOneWay: pickupStoreId !== returnStoreId,
-          coupon: null,
-          now,
-        })
+  const startAt: ISODateTime | null =
+    startDate && startTime
+      ? parseShanghaiDateTime(`${startDate}T${startTime}`)
+      : null
+  const endAt: ISODateTime | null =
+    endDate && endTime
+      ? parseShanghaiDateTime(`${endDate}T${endTime}`)
       : null
 
-  const activePlan: PlanTab =
-    rangeValidation.valid && rangeValidation.days >= 30
-      ? 'MONTH'
-      : rangeValidation.valid && rangeValidation.days >= 7
-        ? 'WEEK'
-        : 'DAY'
+  const windowValidation =
+    startAt && endAt ? validateRentalWindow(startAt, endAt) : null
+  const startInFuture = Boolean(startAt && Date.parse(startAt) > now.getTime())
+  const withinOwnerWindow = Boolean(
+    bike &&
+      startDate &&
+      endDate &&
+      (!bike.availableFrom || startDate >= bike.availableFrom) &&
+      (!bike.availableTo || endDate <= bike.availableTo),
+  )
+  const range: CalendarRange = { startDate, endDate }
 
-  const pickupStore = state.stores.find((store) => store.id === pickupStoreId)
-  const returnStore = state.stores.find((store) => store.id === returnStoreId)
+  const availability = useMemo(() => {
+    if (!bike || !startAt || !endAt || !windowValidation?.valid) return null
+    return getVehicleAvailability({
+      modelId: bike.id,
+      startAt,
+      endAt,
+      orders: state.orders,
+      now,
+    })
+  }, [bike, startAt, endAt, windowValidation?.valid, state.orders, now])
+
+  const planResult = useMemo(() => {
+    if (!bike || !startAt || !endAt || !windowValidation?.valid) return null
+    return buildPlanOptions({
+      startAt,
+      endAt,
+      pricing: bike.pricing,
+    })
+  }, [bike, startAt, endAt, windowValidation?.valid])
+
+  const activeOption =
+    planResult?.ok && selectedPlanId
+      ? planResult.options.find((option) => option.id === selectedPlanId)
+      : undefined
+  const selectionInvalid =
+    Boolean(selectedPlanId) &&
+    Boolean(planResult?.ok) &&
+    !activeOption
+
+  const quoteResult = useMemo(() => {
+    if (!bike || !startAt || !endAt || !activeOption) return null
+    return createOrderPricingSnapshot({
+      startAt,
+      endAt,
+      bike,
+      insuranceSelected,
+      selectedPlanId: activeOption.id,
+      now,
+    })
+  }, [bike, startAt, endAt, activeOption, insuranceSelected, now])
+
+  const quote = quoteResult?.ok ? quoteResult.quote : null
+  const timeLabel =
+    startAt && endAt
+      ? `${formatShanghaiDateTime(startAt) ?? ''} — ${
+          formatShanghaiDateTime(endAt) ?? ''
+        }`
+      : '请选择完整的开始与结束时间'
+  const durationLabel = windowValidation?.valid
+    ? `${Math.floor(windowValidation.minutes / 60)} 小时${
+        windowValidation.minutes % 60 ? ` ${windowValidation.minutes % 60} 分钟` : ''
+      }`
+    : '待选择'
 
   useEffect(() => {
     if (!currentUser) return
@@ -170,12 +230,13 @@ export function BookingPage() {
 
   useEffect(() => {
     if (!bikeId) return
-    const draftToSave: BookingDraft = {
+    saveBookingDraft({
       bikeId,
       startDate,
       endDate,
-      pickupStoreId,
-      returnStoreId,
+      startAt: startAt ?? undefined,
+      endAt: endAt ?? undefined,
+      selectedPlanId: selectedPlanId || undefined,
       insuranceSelected,
       renter: {
         name: renterName,
@@ -185,19 +246,19 @@ export function BookingPage() {
       },
       step,
       updatedAt: new Date().toISOString(),
-    }
-    saveBookingDraft(draftToSave)
+    })
   }, [
     bikeId,
     endDate,
+    endTime,
     insuranceSelected,
-    pickupStoreId,
     renterEmail,
     renterName,
     renterNote,
     renterPhone,
-    returnStoreId,
+    selectedPlanId,
     startDate,
+    startTime,
     step,
   ])
 
@@ -217,24 +278,19 @@ export function BookingPage() {
     )
   }
 
-  const getDayState = (date: string) =>
-    getDayAvailability({
-      date,
-      modelId: bike.id,
-      storeId: pickupStoreId,
-      units: state.units,
-      stores: state.stores,
-      orders: state.orders,
-      seedReservations: state.seedReservations,
-      now,
-    }).status
+  const getDayState = (date: string) => {
+    if (date < today) return 'UNAVAILABLE'
+    if (bike.availableFrom && date < bike.availableFrom) return 'UNAVAILABLE'
+    if (bike.availableTo && date > bike.availableTo) return 'UNAVAILABLE'
+    return 'AVAILABLE'
+  }
 
   const isRangeSelectable = (start: string, end: string) => {
-    const validation = validateRentalRange(start, end, now)
-    if (!validation.valid) return false
-    return eachDateInRentalRange(start, end).every(
-      (date) => getDayState(date) === 'AVAILABLE',
-    )
+    if (!start || !end || start > end) return false
+    if (start < today) return false
+    if (bike.availableFrom && start < bike.availableFrom) return false
+    if (bike.availableTo && end > bike.availableTo) return false
+    return true
   }
 
   const goToStep = (nextStep: 1 | 2 | 3) => {
@@ -245,17 +301,33 @@ export function BookingPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const validateStepOne = () => {
-    if (!rangeValidation.valid) {
-      setFormError(rangeValidation.message ?? '请选择有效日期。')
+  const validateTime = () => {
+    if (!startAt || !endAt) {
+      setFormError('请选择完整的开始和结束时间。')
       return false
     }
-    if (!pickupStoreId || !returnStoreId) {
-      setFormError('请选择取车和还车门店。')
+    if (!windowValidation?.valid) {
+      setFormError(windowValidation?.message ?? '预约时间无效。')
+      return false
+    }
+    if (windowValidation.minutes < 60) {
+      setFormError('最短预约时长为 60 分钟。')
+      return false
+    }
+    if (!startInFuture) {
+      setFormError('开始时间必须晚于当前时间。')
+      return false
+    }
+    if (!withinOwnerWindow) {
+      setFormError('所选日期不在车主设置的可租时间内。')
       return false
     }
     if (!availability?.available) {
-      setFormError('该门店在所选日期已租满，请更换日期或门店。')
+      if (availability?.reason === 'UNRESOLVED_ORDER_TIME') {
+        setFormError('存在无法判断时间的历史订单，暂不可自动预约。')
+      } else {
+        setFormError('该时间段已被其他有效订单占用，请更换时间。')
+      }
       return false
     }
     setFormError('')
@@ -263,25 +335,33 @@ export function BookingPage() {
   }
 
   const handleNextFromStepOne = () => {
-    if (validateStepOne()) goToStep(2)
+    if (validateTime()) goToStep(2)
   }
 
   const handleNextFromStepTwo = () => {
-    if (!validateStepOne()) return
+    if (!validateTime()) return
+    if (!activeOption || !quote) {
+      setFormError(
+        selectionInvalid
+          ? '原套餐方案已失效，请重新选择。'
+          : '请选择套餐组合。',
+      )
+      return
+    }
     goToStep(3)
-  }
-
-  const handlePlanChange = (value: PlanTab) => {
-    const days = value === 'DAY' ? 1 : value === 'WEEK' ? 7 : 30
-    setEndDate(addDaysToDateString(startDate || today, days))
   }
 
   const handleSubmit = () => {
     if (!currentUser) {
-      toast({ title: '请先登录后提交订单', tone: 'info' })
+      toast({ title: '请先登录后提交预约申请', tone: 'info' })
       return
     }
-    if (!validateStepOne() || !quote) return
+    if (!startAt || !endAt) return
+    if (!validateTime()) return
+    if (!activeOption || !quote) {
+      setFormError('请先选择有效的套餐方案。')
+      return
+    }
     if (renterName.trim().length < 2) {
       setFormError('请输入至少 2 个字符的租车人姓名。')
       return
@@ -301,12 +381,11 @@ export function BookingPage() {
 
     setSubmitting(true)
     setFormError('')
-    const result = createOrder({
+    const result = createRentalRequest({
       bikeModelId: bike.id,
-      pickupStoreId,
-      returnStoreId,
-      startDate,
-      endDate,
+      startAt,
+      endAt,
+      selectedPlanId: activeOption.id,
       insuranceSelected,
       renter: {
         name: renterName.trim(),
@@ -318,25 +397,44 @@ export function BookingPage() {
     setSubmitting(false)
 
     if (!result.ok || !result.orderId) {
-      setFormError(result.message ?? '订单创建失败，请稍后重试。')
+      setFormError(result.message ?? '预约申请提交失败，请稍后重试。')
       return
     }
 
     clearBookingDraft(bike.id)
     toast({
-      title: '订单已创建',
-      description: '请在 15 分钟内完成模拟支付，否则库存会自动释放。',
+      title: '预约申请已提交',
+      description: '请等待车主接受，接受后再进行支付。',
       tone: 'success',
     })
-    navigate(`/payment/${result.orderId}`)
+    navigate(`/account/orders/${result.orderId}`)
   }
+
+  const availabilityBadge = (() => {
+    if (!windowValidation?.valid) {
+      return <Badge tone="warning">待选择时间</Badge>
+    }
+    if (!startInFuture) {
+      return <Badge tone="danger">开始时间已过</Badge>
+    }
+    if (!withinOwnerWindow) {
+      return <Badge tone="danger">不在可租日期内</Badge>
+    }
+    if (!availability) {
+      return <Badge tone="warning">待检查</Badge>
+    }
+    if (availability.available) {
+      return <Badge tone="success">该时段可预约</Badge>
+    }
+    return <Badge tone="danger">该时段不可预约</Badge>
+  })()
 
   return (
     <Container className="py-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Booking
+            Booking request
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-ink sm:text-3xl">
             预约 {bike.name}
@@ -368,18 +466,12 @@ export function BookingPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-medium text-brand-700">STEP 01</p>
-                    <h2 className="mt-1 text-lg font-semibold text-ink">车辆与门店</h2>
+                    <h2 className="mt-1 text-lg font-semibold text-ink">车辆与时间</h2>
                     <p className="mt-1 text-xs text-ink-3">
-                      确认车型、取还门店和日期，系统会检查该时段库存。
+                      精确到 30 分钟选择时间。车主接受后会重新检查一次占用情况。
                     </p>
                   </div>
-                  <Badge tone={availability?.available ? 'success' : 'warning'}>
-                    {rangeValidation.valid
-                      ? availability?.available
-                        ? '该时段可租'
-                        : '已租满'
-                      : '待选择日期'}
-                  </Badge>
+                  {availabilityBadge}
                 </div>
 
                 <div className="mt-5 flex gap-4 rounded-xl bg-warm-50 p-4">
@@ -401,44 +493,10 @@ export function BookingPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <Select
-                    label="取车门店"
-                    value={pickupStoreId}
-                    onChange={(event) => {
-                      const next = event.target.value
-                      setPickupStoreId(next)
-                      if (returnStoreId === pickupStoreId) setReturnStoreId(next)
-                    }}
-                    options={state.stores.map((store) => ({
-                      value: store.id,
-                      label: `${store.name} · ${store.district}`,
-                    }))}
-                  />
-                  <Select
-                    label="还车门店"
-                    value={returnStoreId}
-                    onChange={(event) => setReturnStoreId(event.target.value)}
-                    hint={
-                      pickupStoreId !== returnStoreId
-                        ? '异地还车费 ¥20'
-                        : '同店取还，无异地还车费'
-                    }
-                    options={state.stores.map((store) => ({
-                      value: store.id,
-                      label: `${store.name} · ${store.district}`,
-                    }))}
-                  />
-                </div>
-
                 <div className="mt-5">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-ink">选择日期</p>
-                    <span className="text-xs text-ink-3">
-                      {rangeValidation.valid
-                        ? `${formatDateRange(startDate, endDate)} · ${rangeValidation.days} 天`
-                        : '请选择开始和结束日期'}
-                    </span>
+                    <span className="text-xs text-ink-3">{timeLabel}</span>
                   </div>
                   <DateRangeCalendar
                     month={calendarMonth}
@@ -447,26 +505,50 @@ export function BookingPage() {
                     onChange={(next) => {
                       if (next.startDate) setStartDate(next.startDate)
                       if (next.endDate) setEndDate(next.endDate)
-                      if (next.startDate && !next.endDate) setEndDate('')
+                      if (next.startDate && !next.endDate) {
+                        setEndDate(next.startDate)
+                      }
                     }}
                     getDayState={getDayState}
                     isRangeSelectable={isRangeSelectable}
-                    onRangeError={(message) => toast({ title: message, tone: 'error' })}
+                    onRangeError={(message) =>
+                      toast({ title: message, tone: 'error' })
+                    }
                     minDate={today}
+                  />
+                </div>
+
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Select
+                    label="开始时间"
+                    value={startTime}
+                    onChange={(event) => setStartTime(event.target.value)}
+                    options={timeOptions}
+                  />
+                  <Select
+                    label="结束时间"
+                    value={endTime}
+                    onChange={(event) => setEndTime(event.target.value)}
+                    options={timeOptions}
                   />
                 </div>
 
                 <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-ink-3">
                   <Info size={13} className="mt-0.5 shrink-0" />
-                  结束日期为还车日，不计入租赁天数；开始日计入。最长租期 90 天。
+                  时间粒度为 30 分钟，最短 60 分钟。租客提交申请后需等待车主接受，
+                  接受前车辆时间段不会被锁定。
                 </p>
               </section>
 
               {formError ? <p className="text-sm text-danger">{formError}</p> : null}
 
               <div className="flex justify-end">
-                <Button onClick={handleNextFromStepOne} iconRight={<ArrowRight size={16} />}>
-                  下一步：选择租赁方案
+                <Button
+                  onClick={handleNextFromStepOne}
+                  disabled={!windowValidation?.valid || !availability?.available}
+                  iconRight={<ArrowRight size={16} />}
+                >
+                  下一步：选择套餐方案
                 </Button>
               </div>
             </>
@@ -477,42 +559,89 @@ export function BookingPage() {
               <section className="surface-card p-5 sm:p-6">
                 <div>
                   <p className="text-xs font-medium text-brand-700">STEP 02</p>
-                  <h2 className="mt-1 text-lg font-semibold text-ink">租赁方案</h2>
+                  <h2 className="mt-1 text-lg font-semibold text-ink">套餐方案</h2>
                   <p className="mt-1 text-xs text-ink-3">
-                    日租、周租、月租快捷设置租期；系统始终自动匹配最低价格组合。
+                    系统推荐最低价组合，也可以手动选择其他有效方案。选择不会被自动替换。
                   </p>
                 </div>
-
-                <Tabs
-                  className="mt-4"
-                  items={[
-                    { value: 'DAY', label: '日租' },
-                    { value: 'WEEK', label: '周租' },
-                    { value: 'MONTH', label: '月租' },
-                  ]}
-                  value={activePlan}
-                  onChange={(value) => handlePlanChange(value as PlanTab)}
-                />
 
                 <div className="mt-4 rounded-xl bg-warm-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium text-ink">
-                        {rangeLabel}
-                      </p>
+                      <p className="text-sm font-medium text-ink">{timeLabel}</p>
                       <p className="mt-1 text-xs text-ink-3">
-                        共 {rangeValidation.valid ? rangeValidation.days : 0} 天 ·{' '}
-                        {pickupStore?.name} → {returnStore?.name}
+                        实际时长 {durationLabel} · 线下与车主自行交接
                       </p>
                     </div>
-                    <Badge tone="brand">
-                      {quote ? `租金 ${formatMoney(quote.rentSubtotalCents)}` : '待计算'}
-                    </Badge>
+                    {planResult?.ok ? (
+                      <Badge tone="brand">
+                        {planResult.options.length - 1} 个其他方案
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
-                {!availability?.available ? (
-                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-danger">
-                    当前门店和日期已租满，请返回上一步调整日期或更换门店。
+
+                {!planResult?.ok ? (
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-warning">
+                    {planResult?.message ??
+                      '当前时间无法生成套餐方案，请返回调整时间。'}
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-2.5">
+                    {planResult.options.map((option) => {
+                      const isSelected = activeOption?.id === option.id
+                      const isRecommended =
+                        planResult.recommendedPlanId === option.id
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPlanId(option.id)
+                            setFormError('')
+                          }}
+                          className={cn(
+                            'flex w-full items-start justify-between gap-3 rounded-xl border p-4 text-left transition',
+                            isSelected
+                              ? 'border-brand-500 bg-brand-50/60'
+                              : 'border-line bg-white hover:border-brand-200',
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-ink">
+                                {describeOption(option)}
+                              </span>
+                              {isRecommended ? (
+                                <Badge tone="success" icon={<Sparkles size={11} />}>
+                                  最低价推荐
+                                </Badge>
+                              ) : null}
+                            </span>
+                            <span className="mt-1 block text-xs text-ink-3">
+                              覆盖 {option.coveredMinutes} 分钟
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="num block text-base font-semibold text-brand-700">
+                              {formatMoney(option.rentCents)}
+                            </span>
+                            {isSelected ? (
+                              <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-brand-700">
+                                <Check size={12} />
+                                已选择
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {selectionInvalid ? (
+                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-danger">
+                    原套餐方案已失效，请重新选择。
                   </p>
                 ) : null}
 
@@ -521,7 +650,9 @@ export function BookingPage() {
                     <input
                       type="checkbox"
                       checked={insuranceSelected}
-                      onChange={(event) => setInsuranceSelected(event.target.checked)}
+                      onChange={(event) =>
+                        setInsuranceSelected(event.target.checked)
+                      }
                       className="mt-1 size-4 accent-brand-600"
                     />
                     <span className="flex-1">
@@ -535,11 +666,10 @@ export function BookingPage() {
                         </span>
                       </span>
                       <span className="mt-1 block text-xs leading-5 text-ink-3">
-                        按租赁天数计算，取消订单时随租金一起模拟退款。
+                        按实际租赁总时长计算，每满或不足 24 小时按 1 天。
                       </span>
                     </span>
                   </label>
-
                 </div>
 
                 {formError ? <p className="mt-3 text-sm text-danger">{formError}</p> : null}
@@ -549,8 +679,12 @@ export function BookingPage() {
                 <Button variant="secondary" onClick={() => goToStep(1)}>
                   上一步
                 </Button>
-                <Button onClick={handleNextFromStepTwo} iconRight={<ArrowRight size={16} />}>
-                  下一步：确认订单
+                <Button
+                  onClick={handleNextFromStepTwo}
+                  disabled={!activeOption || !quote}
+                  iconRight={<ArrowRight size={16} />}
+                >
+                  下一步：确认申请
                 </Button>
               </div>
             </>
@@ -561,9 +695,9 @@ export function BookingPage() {
               <section className="surface-card p-5 sm:p-6">
                 <div>
                   <p className="text-xs font-medium text-brand-700">STEP 03</p>
-                  <h2 className="mt-1 text-lg font-semibold text-ink">确认订单</h2>
+                  <h2 className="mt-1 text-lg font-semibold text-ink">确认预约申请</h2>
                   <p className="mt-1 text-xs text-ink-3">
-                    填写租车人信息，确认取还车与费用后提交。订单创建后需在 15 分钟内支付。
+                    提交后等待车主接受。车主接受后你才可以在 15 分钟内完成支付。
                   </p>
                 </div>
 
@@ -580,7 +714,7 @@ export function BookingPage() {
                     type="tel"
                     value={renterPhone}
                     onChange={(event) => setRenterPhone(event.target.value)}
-                    placeholder="用于取车核验"
+                    placeholder="用于交接联系"
                     required
                   />
                   <Input
@@ -600,21 +734,23 @@ export function BookingPage() {
 
                 <div className="mt-5 space-y-3 rounded-xl bg-warm-50 p-4 text-sm">
                   <div className="flex justify-between gap-3">
-                    <span className="text-ink-3">取车</span>
-                    <span className="text-right text-ink">
-                      {pickupStore?.name} · {formatDateRange(startDate, endDate)}
+                    <span className="text-ink-3">预约时间</span>
+                    <span className="text-right text-ink">{timeLabel}</span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-3">实际时长</span>
+                    <span className="text-ink">{durationLabel}</span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-3">套餐组合</span>
+                    <span className="max-w-[70%] text-right text-ink">
+                      {activeOption ? describeOption(activeOption) : '未选择'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-ink-3">还车</span>
-                    <span className="text-right text-ink">
-                      {returnStore?.name} · {endDate}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-ink-3">租期</span>
-                    <span className="text-ink">
-                      {rangeValidation.valid ? rangeValidation.days : 0} 天
+                    <span className="text-ink-3">交接方式</span>
+                    <span className="max-w-[70%] text-right text-ink">
+                      车主接受并支付后，双方自行约定线下交接地点与时间
                     </span>
                   </div>
                 </div>
@@ -639,10 +775,23 @@ export function BookingPage() {
                 </label>
 
                 {formError ? <p className="mt-3 text-sm text-danger">{formError}</p> : null}
+                {!activeOption || !quote ? (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-warning">
+                    套餐方案未选择或已失效，请返回上一步重新选择。
+                    <Button
+                      className="mt-2"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => goToStep(2)}
+                    >
+                      返回选择套餐
+                    </Button>
+                  </div>
+                ) : null}
 
                 {!currentUser ? (
                   <div className="mt-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4">
-                    <p className="text-sm font-medium text-brand-900">登录后即可提交订单</p>
+                    <p className="text-sm font-medium text-brand-900">登录后即可提交预约申请</p>
                     <p className="mt-1 text-xs leading-5 text-brand-800/70">
                       当前预约信息已保存，登录后会回到这一页。
                     </p>
@@ -661,9 +810,10 @@ export function BookingPage() {
                     size="lg"
                     loading={submitting}
                     onClick={handleSubmit}
+                    disabled={!activeOption || !quote}
                     iconRight={<ArrowRight size={17} />}
                   >
-                    提交订单并前往支付
+                    提交预约申请
                   </Button>
                 )}
 
@@ -673,7 +823,7 @@ export function BookingPage() {
                   fullWidth
                   onClick={() => goToStep(2)}
                 >
-                  返回修改租赁方案
+                  返回修改套餐方案
                 </Button>
               </section>
             </>
@@ -692,8 +842,11 @@ export function BookingPage() {
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">{bike.name}</p>
-                <p className="mt-1 text-xs text-ink-3">{rangeLabel}</p>
-                <p className="mt-0.5 text-xs text-ink-3">{rangeValidation.days} 天</p>
+                <p className="mt-1 text-xs text-ink-3">{timeLabel}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3">
+                  <Clock3 size={12} />
+                  {durationLabel}
+                </p>
               </div>
             </div>
 
@@ -702,8 +855,12 @@ export function BookingPage() {
                 <PriceBreakdown quote={quote} />
               ) : (
                 <EmptyState
-                  title="请选择有效租期"
-                  description="费用会随日期和保险实时更新。"
+                  title={activeOption ? '正在计算报价' : '请先选择套餐组合'}
+                  description={
+                    activeOption
+                      ? '费用会随套餐与保险实时更新。'
+                      : '选择套餐后展示完整费用明细。'
+                  }
                 />
               )}
             </div>
@@ -714,7 +871,7 @@ export function BookingPage() {
               className="mt-4"
               fullWidth
               onClick={handleNextFromStepOne}
-              disabled={!rangeValidation.valid || !availability?.available}
+              disabled={!windowValidation?.valid || !availability?.available}
               iconRight={<ArrowRight size={16} />}
             >
               继续
@@ -725,15 +882,15 @@ export function BookingPage() {
               className="mt-4"
               fullWidth
               onClick={handleNextFromStepTwo}
-              disabled={!quote || !availability?.available}
+              disabled={!activeOption || !quote}
               iconRight={<ArrowRight size={16} />}
             >
-              去确认订单
+              去确认申请
             </Button>
           ) : null}
-            <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-ink-3">
+          <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-ink-3">
             <Check size={12} className="mt-0.5 shrink-0 text-brand-600" />
-            费用明细由系统实时计算；押金在还车或取消后模拟退还。
+            费用明细由系统实时计算；申请提交后不会立即占用车辆时间段。
           </p>
         </aside>
       </div>

@@ -4,7 +4,6 @@ import {
   getRentalDays,
   todayString,
 } from '@/domain/dates'
-import { calculateQuote } from '@/domain/pricing'
 import type {
   Order,
   OrderEvent,
@@ -14,6 +13,7 @@ import type {
 } from '@/domain/types'
 import { createOrderNo } from '@/lib/id'
 import { bikes } from './bikes'
+import { legacySeedQuotes } from './legacySeedQuotes'
 import {
   campuses,
   createAnnouncements,
@@ -192,14 +192,14 @@ function seedOrder(params: {
   const startDate = addDaysToDateString(today, startOffset)
   const endDate = addDaysToDateString(today, endOffset)
   const rentalDays = getRentalDays(startDate, endDate)
-  const quote = calculateQuote({
-    bike,
-    rentalDays,
-    insuranceSelected: false,
-    isOneWay: pickupStoreId !== returnStoreId,
-    coupon: null,
-    now,
-  })
+  const fixedQuote = legacySeedQuotes[index]
+  if (!fixedQuote) {
+    throw new Error(`Missing legacy seed quote for order ${index}`)
+  }
+  const quote = {
+    ...fixedQuote,
+    planLines: fixedQuote.planLines.map((line) => ({ ...line })),
+  }
   const createdAt = hoursAgo(now, createdAtHoursAgo)
   const paidAt = createdAt
   const orderNo = createOrderNo(new Date(createdAt), index)
@@ -264,12 +264,17 @@ function seedOrder(params: {
   }
 
   const lastEvent = events[events.length - 1]
+  const seedRate = bike.campusId === 'campus-east' ? 0.12 : 0.1
+  const completedCommission =
+    status === 'COMPLETED'
+      ? Math.round(quote.amountDueCents * seedRate)
+      : undefined
 
   return {
     id: `seed-order-${index}`,
     orderNo,
     userId: DEMO_USER_ID,
-    ownerId: 'user-demo',
+    ownerId: bike.ownerId,
     campusId: bike.campusId,
     bikeModelId: bikeId,
     unitId,
@@ -322,6 +327,31 @@ function seedOrder(params: {
             isEarly: false,
           }
         : undefined,
+    handover:
+      status === 'COMPLETED'
+        ? {
+            pickup: {
+              photos: [],
+              note: '演示数据：双方线下完成取车交接。',
+              confirmedAt: events.find((event) => event.type === 'PICKED_UP')?.at ?? paidAt,
+              confirmedBy: 'OWNER',
+            },
+            return: {
+              photos: [],
+              note: '演示数据：双方线下完成还车交接。',
+              confirmedAt: lastEvent.at,
+              confirmedBy: 'OWNER',
+            },
+          }
+        : undefined,
+    commissionCents: completedCommission,
+    ownerReceivableCents:
+      completedCommission !== undefined
+        ? Math.max(0, quote.amountDueCents - completedCommission)
+        : undefined,
+    settlementId: status === 'COMPLETED' ? 'settlement-1' : undefined,
+    schemaVersion: 1,
+    legacyStatus: status,
     createdAt,
     updatedAt: lastEvent.at,
   }
@@ -413,7 +443,7 @@ function createSeedOrders(now: Date): Order[] {
 
 export function createSeedState(now: Date = new Date()): PersistedStateV1 {
   return {
-    version: 1,
+    version: 2,
     users: [
       {
         id: DEMO_USER_ID,
@@ -438,6 +468,33 @@ export function createSeedState(now: Date = new Date()): PersistedStateV1 {
           campusId: 'campus-main',
           submittedAt: '2026-01-02T09:00:00+08:00',
           reviewedAt: '2026-01-03T09:00:00+08:00',
+        },
+        status: 'ACTIVE',
+        permissions: [],
+      },
+      {
+        id: 'user-owner-2',
+        name: '林同学',
+        phone: '13800138002',
+        email: 'owner2@greenride.local',
+        passwordHash: DEMO_PASSWORD_HASH,
+        passwordSalt: DEMO_PASSWORD_SALT,
+        createdAt: '2026-02-10T09:00:00+08:00',
+        roles: ['TENANT', 'OWNER'],
+        activeIdentity: 'OWNER',
+        campusId: 'campus-east',
+        studentVerification: {
+          status: 'APPROVED',
+          studentNo: '20260088',
+          campusId: 'campus-east',
+          submittedAt: '2026-02-11T09:00:00+08:00',
+          reviewedAt: '2026-02-12T09:00:00+08:00',
+        },
+        ownerVerification: {
+          status: 'APPROVED',
+          campusId: 'campus-east',
+          submittedAt: '2026-02-11T09:00:00+08:00',
+          reviewedAt: '2026-02-12T09:00:00+08:00',
         },
         status: 'ACTIVE',
         permissions: [],

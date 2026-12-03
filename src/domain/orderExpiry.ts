@@ -1,36 +1,72 @@
 import { isExpired } from './dates'
-import type { Order, PersistedStateV1, UserCoupon } from './types'
+import { isPaymentDeadlineReached } from './rentalTime'
+import type { Order, PersistedState, UserCoupon } from './types'
 
 export interface ExpiryResult {
-  state: PersistedStateV1
+  state: PersistedState
   changed: boolean
   expiredOrderIds: string[]
 }
 
-/**
- * 清理超过 15 分钟未支付的订单。
- *
- * 这是纯数据迁移函数：订单变为已取消、优惠券恢复、库存占用随订单状态自动释放。
- * 应用初始化、订单列表和库存校验前都应执行一次，不能只依赖页面定时器。
- */
-export function expirePendingPaymentOrders(
-  state: PersistedStateV1,
-  now: Date = new Date(),
+type ExpiryScope = 'legacy' | 'new' | 'all'
+
+function shouldExpire(
+  order: Order,
+  now: Date,
+  scope: ExpiryScope,
+): 'legacy' | 'new' | null {
+  if (order.status !== 'PENDING_PAYMENT') return null
+  if (order.payment.status !== 'UNPAID') return null
+
+  const isLegacy = order.schemaVersion !== 2
+  if (scope === 'legacy' && !isLegacy) return null
+  if (scope === 'new' && isLegacy) return null
+
+  if (isLegacy) {
+    // 历史订单继续使用旧的 expiresAt 语义。
+    return isExpired(order.expiresAt, now) ? 'legacy' : null
+  }
+
+  // 新订单必须已经在车主接受后生成 paymentDeadline。
+  if (!order.acceptedAt || !order.paymentDeadline) return null
+  return isPaymentDeadlineReached(order.paymentDeadline, now) ? 'new' : null
+}
+
+function expireScope(
+  state: PersistedState,
+  now: Date,
+  scope: ExpiryScope,
 ): ExpiryResult {
   const expiredOrderIds: string[] = []
   const expiredOrderIdSet = new Set<string>()
 
   const orders = state.orders.map((order) => {
-    if (
-      order.status !== 'PENDING_PAYMENT' ||
-      !isExpired(order.expiresAt, now)
-    ) {
-      return order
-    }
+    const kind = shouldExpire(order, now, scope)
+    if (!kind) return order
 
     expiredOrderIds.push(order.id)
     expiredOrderIdSet.add(order.id)
-    const cancelledAt = now.toISOString()
+    const expiredAt = now.toISOString()
+
+    if (kind === 'new') {
+      return {
+        ...order,
+        status: 'PAYMENT_EXPIRED',
+        expiresAt: undefined,
+        // 保留 acceptedAt / paymentDeadline 作为历史记录。
+        events: [
+          ...order.events,
+          {
+            id: `event-payment-expired-${order.id}`,
+            type: 'PAYMENT_EXPIRED',
+            actor: 'SYSTEM',
+            at: expiredAt,
+            note: '车主接受后未在 15 分钟内完成支付，预约时间段已释放。',
+          },
+        ],
+        updatedAt: expiredAt,
+      } satisfies Order
+    }
 
     return {
       ...order,
@@ -38,7 +74,7 @@ export function expirePendingPaymentOrders(
       expiresAt: undefined,
       cancellation: {
         reason: '支付超时，系统自动取消',
-        cancelledAt,
+        cancelledAt: expiredAt,
         refundedCents: 0,
       },
       events: [
@@ -47,11 +83,11 @@ export function expirePendingPaymentOrders(
           id: `event-expired-${order.id}`,
           type: 'EXPIRED',
           actor: 'SYSTEM',
-          at: cancelledAt,
+          at: expiredAt,
           note: '订单创建后 15 分钟内未支付，库存与优惠券已释放。',
         },
       ],
-      updatedAt: cancelledAt,
+      updatedAt: expiredAt,
     } satisfies Order
   })
 
@@ -67,7 +103,6 @@ export function expirePendingPaymentOrders(
     ) {
       return userCoupon
     }
-
     return restoreLockedCoupon(userCoupon, state, now)
   })
 
@@ -83,9 +118,33 @@ export function expirePendingPaymentOrders(
   }
 }
 
+/** 只处理旧订单的 expiresAt 超时。 */
+export function expireLegacyPendingPaymentOrders(
+  state: PersistedState,
+  now: Date = new Date(),
+): ExpiryResult {
+  return expireScope(state, now, 'legacy')
+}
+
+/** 只处理新流程中车主已接受、等待支付且已到截止时间的订单。 */
+export function expireRentalPaymentOrders(
+  state: PersistedState,
+  now: Date = new Date(),
+): ExpiryResult {
+  return expireScope(state, now, 'new')
+}
+
+/** 现有统一入口：同时兼容旧过期与新支付超时。 */
+export function expirePendingPaymentOrders(
+  state: PersistedState,
+  now: Date = new Date(),
+): ExpiryResult {
+  return expireScope(state, now, 'all')
+}
+
 function restoreLockedCoupon(
   userCoupon: UserCoupon,
-  state: PersistedStateV1,
+  state: PersistedState,
   now: Date,
 ): UserCoupon {
   const coupon = state.coupons.find((item) => item.id === userCoupon.couponId)

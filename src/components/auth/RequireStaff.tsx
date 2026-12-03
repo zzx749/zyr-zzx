@@ -4,7 +4,7 @@ import { ButtonLink } from '@/components/ui/Button'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 export function RequireStaff({ portal }: { portal: 'ops' | 'admin' }) {
-  const { currentUser } = useAppData()
+  const { state, currentUser } = useAppData()
   const location = useLocation()
 
   if (!currentUser) {
@@ -50,6 +50,30 @@ export function RequireStaff({ portal }: { portal: 'ops' | 'admin' }) {
         />
       </div>
     )
+  }
+
+  if (portal === 'ops' && !currentUser.roles.includes('ADMIN')) {
+    const campus = state.campuses.find((item) => item.id === currentUser.campusId)
+    if (!currentUser.campusId || !campus) {
+      return (
+        <div className="mx-auto max-w-xl py-20">
+          <EmptyState
+            title="账号未绑定校园"
+            description="运营账号必须绑定一个校园后才能访问运营数据，请联系平台管理员。"
+          />
+        </div>
+      )
+    }
+    if (campus.status !== 'ACTIVE') {
+      return (
+        <div className="mx-auto max-w-xl py-20">
+          <EmptyState
+            title="所属校园已停用"
+            description="该校园当前处于停用状态，运营数据与操作已暂停。"
+          />
+        </div>
+      )
+    }
   }
 
   return <Outlet />

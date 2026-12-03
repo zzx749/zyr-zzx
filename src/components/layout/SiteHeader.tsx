@@ -8,19 +8,21 @@ import { useToast } from '@/components/ui/Toast'
 import { useAppData } from '@/features/appData/AppDataContext'
 import { cn } from '@/lib/cn'
 
-const navItems = [
-  { label: '首页', to: '/' },
-  { label: '找车', to: '/bikes' },
-  { label: '我的订单', to: '/account/orders' },
-  { label: '消息', to: '/messages' },
-  { label: '帮助中心', to: '/support' },
-]
-
 export function SiteHeader() {
   const [open, setOpen] = useState(false)
   const { state, currentUser, logout, switchIdentity } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+
+  const homeHref = currentUser ? '/app' : '/'
+  const navItems = [
+    { label: '首页', to: homeHref, end: true },
+    { label: '找车租车', to: '/bikes', end: false },
+    { label: '我要出租', to: '/owner', end: false },
+    { label: '我的订单', to: '/account/orders', end: false },
+    { label: '消息', to: '/messages', end: false },
+    { label: '帮助中心', to: '/support', end: false },
+  ]
 
   const campus = state.campuses.find((item) => item.id === currentUser?.campusId)
 
@@ -41,20 +43,20 @@ export function SiteHeader() {
       return
     }
     setOpen(false)
-    navigate(next === 'OWNER' ? '/owner' : '/')
+    navigate(next === 'OWNER' ? '/owner' : '/app')
   }
 
   const handleLogout = () => {
-    logout()
     setOpen(false)
+    logout()
     toast({ title: '已退出登录', tone: 'info' })
-    navigate('/login', { replace: true })
+    window.location.replace('/')
   }
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-warm-50/95 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between gap-4 sm:h-[72px]">
-        <Logo />
+        <Logo to={homeHref} />
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="主导航">
           {navItems.map((item) => (
@@ -69,7 +71,7 @@ export function SiteHeader() {
                     : 'text-ink-2 hover:bg-white/70 hover:text-ink',
                 )
               }
-              end={item.to === '/'}
+              end={item.end}
             >
               {item.label}
             </NavLink>
@@ -145,7 +147,7 @@ export function SiteHeader() {
               key={item.to}
               to={item.to}
               onClick={() => setOpen(false)}
-              end={item.to === '/'}
+              end={item.end}
               className={({ isActive }) =>
                 cn(
                   'rounded-lg px-3 py-2.5 text-sm font-medium transition',

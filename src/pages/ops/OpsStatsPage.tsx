@@ -4,8 +4,10 @@ import { formatMoney } from '@/domain/money'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 export function OpsStatsPage() {
-  const { state, currentUser } = useAppData()
+  const { state, currentUser, hasPermission } = useAppData()
   if (!currentUser) return null
+  const canViewFinance =
+    currentUser.roles.includes('ADMIN') || hasPermission('refunds')
   const campusId = currentUser.roles.includes('ADMIN') ? undefined : currentUser.campusId
   const orders = state.orders.filter((order) => !campusId || order.campusId === campusId)
   const vehicles = state.bikes.filter((bike) => !campusId || bike.campusId === campusId)
@@ -20,13 +22,17 @@ export function OpsStatsPage() {
       <PortalPageHeader
         eyebrow="Campus analytics"
         title="校园运营统计"
-        description="统计当前授权校园的租赁次数、完成率与车辆出租情况。"
+        description="统计当前授权校园的租赁次数、完成率与车辆出租情况。财务金额仅对具备独立财务权限的运营人员展示。"
         actions={<Badge tone="outline">{state.campuses.find((c) => c.id === currentUser.campusId)?.name}</Badge>}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="租赁次数" value={orders.length} />
         <StatCard label="完成订单" value={completed.length} hint={`完成率 ${completionRate}%`} />
-        <StatCard label="订单金额" value={formatMoney(revenue)} />
+        {canViewFinance ? (
+          <StatCard label="已完成交易金额" value={formatMoney(revenue)} hint="需财务权限" />
+        ) : (
+          <StatCard label="已发布车源" value={published} hint="本校个人车源" />
+        )}
         <StatCard label="车辆出租率" value={`${utilization}%`} hint={`${published}/${vehicles.length} 已发布`} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">

@@ -21,8 +21,23 @@ export function OwnerEarningsPage() {
     (order) => order.ownerId === currentUser.id && order.status === 'COMPLETED',
   )
   const gross = completed.reduce((sum, order) => sum + order.quote.amountDueCents, 0)
-  const commission = Math.round(gross * state.platformRules.commissionRate)
-  const net = gross - commission
+  const commission = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.commissionCents ??
+        Math.round(order.quote.amountDueCents * state.platformRules.commissionRate)),
+    0,
+  )
+  const net = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.ownerReceivableCents ??
+        Math.round(
+          order.quote.amountDueCents *
+            (1 - state.platformRules.commissionRate),
+        )),
+    0,
+  )
   const settled = state.settlements
     .filter((item) => item.ownerId === currentUser.id && item.status === 'SETTLED')
     .reduce((sum, item) => sum + item.amountCents, 0)
@@ -33,7 +48,7 @@ export function OwnerEarningsPage() {
   const withdrawn = withdrawals
     .filter((item) => item.status !== 'REJECTED')
     .reduce((sum, item) => sum + item.amountCents, 0)
-  const available = Math.max(0, net - settled - withdrawn)
+  const available = Math.max(0, settled - withdrawn)
 
   const handleWithdraw = () => {
     const cents = Math.round(Number(amount) * 100)
@@ -62,8 +77,8 @@ export function OwnerEarningsPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="累计订单金额" value={formatMoney(gross)} />
-        <StatCard label="平台佣金" value={formatMoney(commission)} hint={`${state.platformRules.commissionRate * 100}%`} />
-        <StatCard label="车主净收益" value={formatMoney(net)} />
+        <StatCard label="平台佣金" value={formatMoney(commission)} hint="按订单完成时冻结的比例" />
+        <StatCard label="车主应收" value={formatMoney(net)} hint={`已结算 ${formatMoney(settled)}`} />
         <StatCard label="可提现金额" value={formatMoney(available)} hint={`待结算 ${formatMoney(pending)}`} />
       </div>
 
@@ -121,6 +136,50 @@ export function OwnerEarningsPage() {
           </div>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">订单佣金明细</h2>
+        <div className="mt-3 divide-y divide-line">
+          {completed.map((order) => {
+            const bike = state.bikes.find((item) => item.id === order.bikeModelId)
+            const orderCommission =
+              order.commissionCents ??
+              Math.round(
+                order.quote.amountDueCents * state.platformRules.commissionRate,
+              )
+            const orderNet =
+              order.ownerReceivableCents ??
+              order.quote.amountDueCents - orderCommission
+            return (
+              <div
+                key={order.id}
+                className="flex flex-col gap-2 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-medium text-ink">{bike?.name}</p>
+                  <p className="num mt-0.5 text-ink-3">
+                    {order.orderNo} · {order.startDate} 至 {order.endDate}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-1 sm:text-right">
+                  <span className="text-ink-3">
+                    订单金额 {formatMoney(order.quote.amountDueCents)}
+                  </span>
+                  <span className="text-ink-3">
+                    佣金 {formatMoney(orderCommission)}
+                  </span>
+                  <span className="num font-medium text-brand-700">
+                    应收 {formatMoney(orderNet)}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+          {completed.length === 0 ? (
+            <p className="py-5 text-center text-xs text-ink-3">暂无已完成订单</p>
+          ) : null}
+        </div>
+      </section>
 
       <Modal
         open={open}

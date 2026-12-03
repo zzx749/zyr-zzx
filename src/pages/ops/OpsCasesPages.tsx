@@ -55,6 +55,27 @@ export function OpsComplaintsPage() {
                   <p className="mt-2 text-[11px] text-ink-3">
                     订单 {complaint.orderId} · {formatDateTime(complaint.createdAt)}
                   </p>
+                  {complaint.evidence.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {complaint.evidence.map((photo, index) => (
+                        <a
+                          key={`${complaint.id}-${index}`}
+                          href={photo}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="size-16 overflow-hidden rounded-lg border border-line"
+                        >
+                          <img
+                            src={photo}
+                            alt={`投诉证据 ${index + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-ink-3">未上传图片证据</p>
+                  )}
                   {complaint.resolution ? (
                     <p className="mt-2 rounded-lg bg-warm-50 px-3 py-2 text-xs text-ink-2">
                       处理结果：{complaint.resolution}

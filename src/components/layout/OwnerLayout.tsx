@@ -7,7 +7,7 @@ import {
   MessageSquareWarning,
   PlusCircle,
   ShieldCheck,
-  Store,
+  Tag,
   Wallet,
 } from 'lucide-react'
 import { PortalLayout, type PortalNavItem } from '@/components/portal/PortalLayout'
@@ -17,7 +17,7 @@ const nav: PortalNavItem[] = [
   { to: '/owner/verification', label: '车主认证', icon: <ShieldCheck size={16} /> },
   { to: '/owner/vehicles', label: '我的车辆', icon: <Bike size={16} /> },
   { to: '/owner/vehicles/new', label: '添加车辆', icon: <PlusCircle size={16} /> },
-  { to: '/owner/listings', label: '出租管理', icon: <Store size={16} /> },
+  { to: '/owner/listings', label: '出租管理', icon: <Tag size={16} /> },
   { to: '/owner/orders', label: '租赁订单', icon: <ClipboardList size={16} /> },
   { to: '/owner/handover', label: '交车与还车', icon: <Camera size={16} /> },
   { to: '/owner/earnings', label: '收益管理', icon: <Wallet size={16} /> },

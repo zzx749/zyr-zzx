@@ -23,8 +23,11 @@ export function OrdersPage() {
 
   const counts: Record<OrderTab, number> = {
     ALL: orders.length,
+    PENDING_OWNER_ACCEPTANCE: 0,
     PENDING_PAYMENT: 0,
     PENDING_CONFIRMATION: 0,
+    REJECTED: 0,
+    PAYMENT_EXPIRED: 0,
     AWAITING_PICKUP: 0,
     IN_USE: 0,
     RETURN_REQUESTED: 0,

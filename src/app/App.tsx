@@ -21,7 +21,7 @@ import { BikeDetailPage } from '@/pages/BikeDetailPage'
 import { BikesPage } from '@/pages/BikesPage'
 import { BookingPage } from '@/pages/BookingPage'
 import { FavoritesPage } from '@/pages/FavoritesPage'
-import { HomePage } from '@/pages/HomePage'
+import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MessagesPage } from '@/pages/MessagesPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -54,6 +54,7 @@ import { ProfilePage } from '@/pages/ProfilePage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { StaffLoginPage } from '@/pages/StaffLoginPage'
 import { SupportPage } from '@/pages/SupportPage'
+import { SystemHomePage } from '@/pages/SystemHomePage'
 import { TermsPage } from '@/pages/TermsPage'
 import { VerificationPage } from '@/pages/VerificationPage'
 
@@ -62,8 +63,9 @@ export function App() {
     <AppProviders>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+
           <Route element={<SiteLayout />}>
-            <Route index element={<HomePage />} />
             <Route path="bikes" element={<BikesPage />} />
             <Route path="bikes/:bikeId" element={<BikeDetailPage />} />
             <Route path="booking/:bikeId" element={<BookingPage />} />
@@ -74,6 +76,7 @@ export function App() {
             <Route path="register" element={<RegisterPage />} />
 
             <Route element={<RequireAuth />}>
+              <Route path="app" element={<SystemHomePage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="verification" element={<VerificationPage />} />
               <Route path="payment/result/:orderId" element={<PaymentResultPage />} />

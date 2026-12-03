@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { PortalPageHeader } from '@/components/portal/PortalPageHeader'
+import { HandoverPlanCard } from '@/components/order/HandoverPlanCard'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { OrderTimeline } from '@/components/order/OrderTimeline'
 import { PriceBreakdown } from '@/components/booking/PriceBreakdown'
@@ -29,8 +30,7 @@ export function OpsOrderDetailPage() {
   const bike = state.bikes.find((item) => item.id === order.bikeModelId)
   const tenant = state.users.find((item) => item.id === order.userId)
   const owner = state.users.find((item) => item.id === order.ownerId)
-  const pickup = state.stores.find((item) => item.id === order.pickupStoreId)
-  const returnStore = state.stores.find((item) => item.id === order.returnStoreId)
+  const campus = state.campuses.find((item) => item.id === order.campusId)
 
   return (
     <div className="space-y-5">
@@ -50,16 +50,88 @@ export function OpsOrderDetailPage() {
               <div><dt className="text-ink-3">租期</dt><dd className="mt-1 text-ink">{formatDateRange(order.startDate, order.endDate)}</dd></div>
               <div><dt className="text-ink-3">租客</dt><dd className="mt-1 text-ink">{tenant?.name} · {tenant?.phone}</dd></div>
               <div><dt className="text-ink-3">车主</dt><dd className="mt-1 text-ink">{owner?.name} · {owner?.phone}</dd></div>
-              <div><dt className="text-ink-3">取车</dt><dd className="mt-1 text-ink">{pickup?.name}</dd></div>
-              <div><dt className="text-ink-3">还车</dt><dd className="mt-1 text-ink">{returnStore?.name}</dd></div>
+              <div><dt className="text-ink-3">校园</dt><dd className="mt-1 text-ink">{campus?.name ?? '—'}</dd></div>
+              <div><dt className="text-ink-3">交接方式</dt><dd className="mt-1 text-ink">双方线下自行约定</dd></div>
               <div><dt className="text-ink-3">创建时间</dt><dd className="mt-1 text-ink">{formatDateTime(order.createdAt)}</dd></div>
               <div><dt className="text-ink-3">支付 / 押金</dt><dd className="mt-1 text-ink">{order.payment.status} / {order.depositStatus}</dd></div>
+              {order.status === 'COMPLETED' ? (
+                <>
+                  <div>
+                    <dt className="text-ink-3">平台佣金</dt>
+                    <dd className="num mt-1 text-ink">
+                      {order.commissionCents != null
+                        ? `¥${(order.commissionCents / 100).toFixed(2)}`
+                        : '历史订单未冻结'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-3">车主应收</dt>
+                    <dd className="num mt-1 text-ink">
+                      {order.ownerReceivableCents != null
+                        ? `¥${(order.ownerReceivableCents / 100).toFixed(2)}`
+                        : '—'}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
             </dl>
           </section>
 
           <section className="rounded-2xl border border-line bg-white p-5">
             <h2 className="text-sm font-semibold text-ink">费用明细</h2>
             <div className="mt-4"><PriceBreakdown quote={order.quote} /></div>
+          </section>
+
+          <HandoverPlanCard order={order} />
+
+          <section className="rounded-2xl border border-line bg-white p-5">
+            <h2 className="text-sm font-semibold text-ink">交接凭证</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {(['pickup', 'return'] as const).map((key) => {
+                const record = order.handover?.[key]
+                return (
+                  <div key={key} className="rounded-xl border border-line p-4">
+                    <p className="text-xs font-medium text-ink">
+                      {key === 'pickup' ? '取车交接' : '还车交接'}
+                    </p>
+                    {record ? (
+                      <>
+                        <p className="mt-1 text-[11px] text-ink-3">
+                          {formatDateTime(record.confirmedAt)} ·{' '}
+                          {record.confirmedBy === 'OWNER' ? '车主确认' : '租客确认'}
+                        </p>
+                        {record.note ? (
+                          <p className="mt-2 text-xs leading-5 text-ink-2">{record.note}</p>
+                        ) : null}
+                        {record.photos.length > 0 ? (
+                          <div className="mt-2 grid grid-cols-3 gap-2">
+                            {record.photos.map((photo, index) => (
+                              <a
+                                key={`${key}-${index}`}
+                                href={photo}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="aspect-square overflow-hidden rounded-lg border border-line"
+                              >
+                                <img
+                                  src={photo}
+                                  alt={`${key} ${index + 1}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-[11px] text-ink-3">未上传照片</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-2 text-[11px] text-ink-3">尚未确认</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </section>
 
           <section className="rounded-2xl border border-line bg-white p-5">

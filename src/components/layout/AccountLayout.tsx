@@ -8,7 +8,7 @@ import {
   Store,
   UserRound,
 } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { useToast } from '@/components/ui/Toast'
@@ -30,7 +30,6 @@ const accountNav = [
 export function AccountLayout() {
   const { currentUser, logout, getUserOrders } = useAppData()
   const { toast } = useToast()
-  const navigate = useNavigate()
   const orders = getUserOrders()
 
   if (!currentUser) return null
@@ -38,7 +37,7 @@ export function AccountLayout() {
   const handleLogout = () => {
     logout()
     toast({ title: '已退出登录', tone: 'info' })
-    navigate('/login', { replace: true })
+    window.location.replace('/')
   }
 
   return (

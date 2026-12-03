@@ -22,10 +22,14 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Price } from '@/components/ui/Price'
-import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/ui/Toast'
 import { CATEGORY_LABEL } from '@/data/bikes'
-import { checkAvailability, getDayAvailability } from '@/domain/availability'
+import {
+  checkAvailability,
+  getDayAvailability,
+  isDateWithinListing,
+  isRangeWithinListing,
+} from '@/domain/availability'
 import {
   addDaysToDateString,
   eachDateInRentalRange,
@@ -42,21 +46,15 @@ export function BikeDetailPage() {
   const { bikeId } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { state, isFavorite, toggleFavorite } = useAppData()
+  const { state, currentUser, isFavorite, toggleFavorite } = useAppData()
   const { toast } = useToast()
   const now = useMemo(() => new Date(), [])
   const today = todayString(now)
 
   const bike = state.bikes.find((item) => item.id === bikeId)
-  const [pickupStoreId, setPickupStoreId] = useState(
-    searchParams.get('pickupStore') ?? state.stores[0]?.id ?? '',
-  )
-  const [returnStoreId, setReturnStoreId] = useState(
-    searchParams.get('pickupStore') ?? state.stores[0]?.id ?? '',
-  )
   const [range, setRange] = useState<CalendarRange>(() => ({
     startDate: searchParams.get('start') ?? today,
-    endDate: searchParams.get('end') ?? addDaysToDateString(today, 4),
+    endDate: searchParams.get('end') ?? addDaysToDateString(today, 2),
   }))
   const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(now))
 
@@ -82,49 +80,58 @@ export function BikeDetailPage() {
     now,
   )
 
-  const availability = pickupStoreId
-    ? checkAvailability({
-        modelId: bike.id,
-        storeId: pickupStoreId,
-        startDate: range.startDate ?? '',
-        endDate: range.endDate ?? '',
-        units: state.units,
-        stores: state.stores,
-        orders: state.orders,
-        seedReservations: state.seedReservations,
-        now,
-      })
-    : null
+  const withinOwnerWindow =
+    rangeValidation.valid &&
+    isRangeWithinListing(bike, range.startDate ?? '', range.endDate ?? '') &&
+    rangeValidation.days >= bike.minRentalDays &&
+    rangeValidation.days <= bike.maxRentalDays
 
-  const quote =
-    rangeValidation.valid && pickupStoreId
-      ? calculateQuote({
-          bike,
-          rentalDays: rangeValidation.days,
-          insuranceSelected: false,
-          isOneWay: pickupStoreId !== returnStoreId,
-          coupon: null,
+  const availability =
+    rangeValidation.valid && withinOwnerWindow
+      ? checkAvailability({
+          modelId: bike.id,
+          startDate: range.startDate ?? '',
+          endDate: range.endDate ?? '',
+          units: state.units,
+          orders: state.orders,
+          seedReservations: state.seedReservations,
           now,
         })
       : null
 
-  const getDayState = (date: string) =>
-    pickupStoreId
-      ? getDayAvailability({
-          date,
-          modelId: bike.id,
-          storeId: pickupStoreId,
-          units: state.units,
-          stores: state.stores,
-          orders: state.orders,
-          seedReservations: state.seedReservations,
-          now,
-        }).status
-      : 'UNAVAILABLE'
+  const quote = withinOwnerWindow
+    ? calculateQuote({
+        bike,
+        rentalDays: rangeValidation.days,
+        insuranceSelected: false,
+        isOneWay: false,
+        coupon: null,
+        now,
+      })
+    : null
+
+  const getDayState = (date: string) => {
+    if (!isDateWithinListing(bike, date)) return 'UNAVAILABLE'
+    return getDayAvailability({
+      date,
+      modelId: bike.id,
+      units: state.units,
+      orders: state.orders,
+      seedReservations: state.seedReservations,
+      now,
+    }).status
+  }
 
   const isRangeSelectable = (startDate: string, endDate: string) => {
     const validation = validateRentalRange(startDate, endDate, now)
     if (!validation.valid) return false
+    if (
+      validation.days < bike.minRentalDays ||
+      validation.days > bike.maxRentalDays ||
+      !isRangeWithinListing(bike, startDate, endDate)
+    ) {
+      return false
+    }
     return eachDateInRentalRange(startDate, endDate).every(
       (date) => getDayState(date) === 'AVAILABLE',
     )
@@ -155,7 +162,7 @@ export function BikeDetailPage() {
     if (!availability?.available) {
       toast({
         title: '该时段暂不可租',
-        description: '请更换日期或取车门店。',
+        description: '请更换日期后再试。',
         tone: 'error',
       })
       return
@@ -164,8 +171,6 @@ export function BikeDetailPage() {
     const params = new URLSearchParams({
       start: range.startDate ?? '',
       end: range.endDate ?? '',
-      pickup: pickupStoreId,
-      return: returnStoreId,
     })
     navigate(`/booking/${bike.id}?${params.toString()}`)
   }
@@ -186,7 +191,7 @@ export function BikeDetailPage() {
   return (
     <Container className="py-8 sm:py-12">
       <nav className="flex items-center gap-1.5 text-xs text-ink-3">
-        <Link to="/" className="hover:text-ink">首页</Link>
+        <Link to={currentUser ? '/app' : '/'} className="hover:text-ink">首页</Link>
         <ChevronRight size={12} />
         <Link to="/bikes" className="hover:text-ink">租车</Link>
         <ChevronRight size={12} />
@@ -269,10 +274,14 @@ export function BikeDetailPage() {
               <div>
                 <p className="text-xs text-ink-3">车主信息</p>
                 <p className="mt-0.5 text-sm font-medium text-ink">{owner?.name ?? '校园认证车主'}</p>
-                <p className="mt-0.5 text-xs text-ink-3">{campus?.name} · 平台认证车主</p>
+                <p className="mt-0.5 text-xs text-ink-3">
+                  {campus?.name} · 个人认证车主 · 线下自行交接
+                </p>
               </div>
             </div>
-            <Badge tone="success">已认证</Badge>
+            <Badge tone={owner?.ownerVerification.status === 'APPROVED' ? 'success' : 'warning'}>
+              {owner?.ownerVerification.status === 'APPROVED' ? '已认证' : '认证待审核'}
+            </Badge>
           </div>
 
           <div className="mt-8">
@@ -297,22 +306,29 @@ export function BikeDetailPage() {
           </div>
 
           <div className="mt-8">
-            <h2 className="text-lg font-semibold text-ink">租赁价格</h2>
+            <h2 className="text-lg font-semibold text-ink">车主定价</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {[
+                ...(bike.pricing.hourlyCents
+                  ? [['小时租', bike.pricing.hourlyCents, '/ 小时']]
+                  : []),
+                ...(bike.pricing.halfDayCents
+                  ? [['半日租', bike.pricing.halfDayCents, '/ 半日']]
+                  : []),
                 ['日租', bike.pricing.dailyCents, '/ 天'],
                 ['周租', bike.pricing.weeklyCents, '/ 周'],
                 ['月租', bike.pricing.monthlyCents, '/ 月'],
               ].map(([label, cents, suffix]) => (
-                <div key={label} className="rounded-2xl border border-line bg-white p-4">
+                <div key={String(label)} className="rounded-2xl border border-line bg-white p-4">
                   <p className="text-xs text-ink-3">{label}</p>
                   <Price cents={Number(cents)} suffix={String(suffix)} tone="brand" />
                 </div>
               ))}
             </div>
             <p className="mt-3 text-xs leading-6 text-ink-3">
-              系统会自动比较日租、周租、月租组合并选择最低价格；实际费用在预约页实时计算。
-              押金 {formatMoney(bike.pricing.depositCents)}，还车或取消后按演示规则退还。
+              租赁天数由车主设置的最短 {bike.minRentalDays} 天、最长 {bike.maxRentalDays} 天限制。
+              系统会自动比较日租、周租、月租组合并选择最低价格；押金{' '}
+              {formatMoney(bike.pricing.depositCents)}，还车或取消后按平台规则退还。
             </p>
           </div>
         </div>
@@ -322,7 +338,7 @@ export function BikeDetailPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-brand-700">立即预约</p>
-                <h2 className="mt-1 text-lg font-semibold text-ink">选择门店与日期</h2>
+                <h2 className="mt-1 text-lg font-semibold text-ink">选择租期</h2>
               </div>
               <button
                 type="button"
@@ -337,35 +353,6 @@ export function BikeDetailPage() {
               >
                 <Heart size={17} fill={isFavorite(bike.id) ? 'currentColor' : 'none'} />
               </button>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <Select
-                label="取车门店"
-                value={pickupStoreId}
-                onChange={(event) => {
-                  setPickupStoreId(event.target.value)
-                  setReturnStoreId(event.target.value)
-                }}
-                options={state.stores.map((store) => ({
-                  value: store.id,
-                  label: `${store.name} · ${store.district}`,
-                }))}
-              />
-              <Select
-                label="还车门店"
-                value={returnStoreId}
-                onChange={(event) => setReturnStoreId(event.target.value)}
-                hint={
-                  pickupStoreId !== returnStoreId
-                    ? '异地还车演示费用 ¥20，还车后车辆进入待调度。'
-                    : '同店取还，无异地还车费。'
-                }
-                options={state.stores.map((store) => ({
-                  value: store.id,
-                  label: `${store.name} · ${store.district}`,
-                }))}
-              />
             </div>
 
             <div className="mt-4">
@@ -398,8 +385,7 @@ export function BikeDetailPage() {
                       {rangeValidation.days} 天
                     </p>
                     <p className="mt-1 text-sm text-ink-2">
-                      {state.stores.find((store) => store.id === pickupStoreId)?.name} →{' '}
-                      {state.stores.find((store) => store.id === returnStoreId)?.name}
+                      线下与车主自行约定取车、还车地点
                     </p>
                   </div>
                   {quote ? (
@@ -431,9 +417,9 @@ export function BikeDetailPage() {
             </p>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-xs text-ink-2">
-            <MapPin size={15} className="shrink-0 text-brand-600" />
-            取还车均需在门店营业时间内完成
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-white px-4 py-3 text-xs leading-5 text-ink-2">
+            <MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" />
+            取还车由租客与车主在线下自行约定，平台不设统一取还车点，也不安排工作人员现场交接。
           </div>
         </aside>
       </div>

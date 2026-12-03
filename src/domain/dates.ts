@@ -10,10 +10,11 @@ import {
   startOfDay,
 } from 'date-fns'
 import type { DateString } from './types'
+import { PAYMENT_WINDOW_MINUTES } from './rentalConfig'
 
 export const MAX_RENTAL_DAYS = 90
 export const MIN_RENTAL_DAYS = 1
-export const PAYMENT_WINDOW_MINUTES = 15
+export { PAYMENT_WINDOW_MINUTES }
 
 export function toDateString(date: Date): DateString {
   return format(date, 'yyyy-MM-dd')

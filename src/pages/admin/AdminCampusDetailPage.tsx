@@ -1,14 +1,22 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PortalPageHeader, StatCard } from '@/components/portal/PortalPageHeader'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { useToast } from '@/components/ui/Toast'
 import { formatDateRange } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 export function AdminCampusDetailPage() {
   const { campusId } = useParams()
-  const { state } = useAppData()
+  const { state, updateCampusCommissionRate } = useAppData()
+  const { toast } = useToast()
   const campus = state.campuses.find((item) => item.id === campusId)
+  const [rate, setRate] = useState(
+    campus ? String(campus.commissionRate * 100) : '10',
+  )
 
   if (!campus) {
     return (
@@ -24,6 +32,18 @@ export function AdminCampusDetailPage() {
   const revenue = orders
     .filter((order) => order.status === 'COMPLETED')
     .reduce((sum, order) => sum + order.quote.amountDueCents, 0)
+
+  const handleSaveRate = () => {
+    const result = updateCampusCommissionRate(
+      campus.id,
+      Number(rate) / 100,
+    )
+    toast({
+      title: result.ok ? '校园佣金比例已更新' : '更新失败',
+      description: result.message,
+      tone: result.ok ? 'success' : 'error',
+    })
+  }
 
   return (
     <div className="space-y-5">
@@ -49,6 +69,26 @@ export function AdminCampusDetailPage() {
         <StatCard label="订单" value={orders.length} />
         <StatCard label="已完成交易" value={formatMoney(revenue)} />
       </div>
+
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">校园佣金比例</h2>
+        <p className="mt-1 text-xs leading-5 text-ink-3">
+          新完成的订单将按此比例计算平台佣金；已完成订单的佣金在完成时冻结，不受后续调整影响。
+        </p>
+        <div className="mt-4 flex max-w-md items-end gap-3">
+          <Input
+            label="佣金比例（%）"
+            type="number"
+            step="0.5"
+            min="0"
+            max="100"
+            value={rate}
+            onChange={(event) => setRate(event.target.value)}
+            containerClassName="flex-1"
+          />
+          <Button onClick={handleSaveRate}>保存比例</Button>
+        </div>
+      </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-line bg-white p-5">

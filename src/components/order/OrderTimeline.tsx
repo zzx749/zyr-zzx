@@ -18,7 +18,7 @@ const eventMeta: Record<
   PAID: { label: '模拟支付成功', icon: CreditCard, tone: 'bg-brand-50 text-brand-700' },
   PAYMENT_FAILED: { label: '支付失败', icon: XCircle, tone: 'bg-red-50 text-danger' },
   CONFIRMED: {
-    label: '门店已确认',
+    label: '车主已接受租赁申请',
     icon: CalendarCheck2,
     tone: 'bg-sky-50 text-info',
   },
@@ -38,6 +38,11 @@ const eventMeta: Record<
     icon: RotateCcw,
     tone: 'bg-amber-50 text-warning',
   },
+  RETURN_REQUESTED: {
+    label: '提交还车申请',
+    icon: RotateCcw,
+    tone: 'bg-amber-50 text-warning',
+  },
   EARLY_RETURN_APPROVED: {
     label: '提前还车已确认',
     icon: CheckCircle2,
@@ -48,13 +53,24 @@ const eventMeta: Record<
     icon: CheckCircle2,
     tone: 'bg-brand-50 text-brand-700',
   },
+  REJECTED: {
+    label: '车主拒绝预约',
+    icon: XCircle,
+    tone: 'bg-red-50 text-danger',
+  },
   CANCELLED: { label: '订单已取消', icon: XCircle, tone: 'bg-red-50 text-danger' },
   EXPIRED: { label: '支付超时自动取消', icon: XCircle, tone: 'bg-red-50 text-danger' },
+  PAYMENT_EXPIRED: {
+    label: '支付超时',
+    icon: XCircle,
+    tone: 'bg-red-50 text-danger',
+  },
 }
 
 const actorLabel: Record<OrderEvent['actor'], string> = {
-  USER: '用户',
-  STORE: '门店',
+  USER: '租客',
+  OWNER: '车主',
+  STORE: '门店（历史）',
   SYSTEM: '系统',
 }
 

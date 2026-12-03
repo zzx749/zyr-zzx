@@ -43,7 +43,7 @@ export function ProfilePage() {
   const handleLogout = () => {
     logout()
     toast({ title: '已退出登录', tone: 'info' })
-    navigate('/login', { replace: true })
+    window.location.replace('/')
   }
 
   return (

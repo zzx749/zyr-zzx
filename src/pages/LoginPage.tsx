@@ -10,7 +10,7 @@ import { DEMO_PASSWORD, DEMO_PHONE } from '@/data/seed'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 function safeRedirect(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/account'
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/app'
   return value
 }
 

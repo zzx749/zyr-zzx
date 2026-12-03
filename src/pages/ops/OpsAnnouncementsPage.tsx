@@ -15,8 +15,10 @@ export function OpsAnnouncementsPage() {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [audience, setAudience] = useState<'ALL' | 'TENANT' | 'OWNER'>('ALL')
+  const [targetCampus, setTargetCampus] = useState('ALL')
   if (!currentUser) return null
-  const campusId = currentUser.roles.includes('ADMIN') ? undefined : currentUser.campusId
+  const isAdmin = currentUser.roles.includes('ADMIN')
+  const campusId = isAdmin ? undefined : currentUser.campusId
   const announcements = state.announcements.filter(
     (item) => !campusId || !item.campusId || item.campusId === campusId,
   )
@@ -29,7 +31,8 @@ export function OpsAnnouncementsPage() {
     const result = addAnnouncement({
       title: title.trim(),
       content: content.trim(),
-      campusId: currentUser.campusId,
+      campusId:
+        isAdmin && targetCampus === 'ALL' ? undefined : isAdmin ? targetCampus : currentUser.campusId,
       audience,
     })
     if (!result.ok) {
@@ -52,7 +55,7 @@ export function OpsAnnouncementsPage() {
 
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="text-sm font-semibold text-ink">发布公告</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Input label="标题" value={title} onChange={(event) => setTitle(event.target.value)} />
           <Select
             label="通知对象"
@@ -64,6 +67,22 @@ export function OpsAnnouncementsPage() {
               { value: 'OWNER', label: '车主' },
             ]}
           />
+          {isAdmin ? (
+            <Select
+              label="发布范围"
+              value={targetCampus}
+              onChange={(event) => setTargetCampus(event.target.value)}
+              options={[
+                { value: 'ALL', label: '全平台' },
+                ...state.campuses
+                  .filter((campus) => campus.status === 'ACTIVE')
+                  .map((campus) => ({
+                    value: campus.id,
+                    label: campus.name,
+                  })),
+              ]}
+            />
+          ) : null}
         </div>
         <div className="mt-4">
           <label htmlFor="announcement-content" className="text-sm font-medium text-ink">内容</label>

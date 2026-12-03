@@ -11,8 +11,10 @@ import {
 import { expirePendingPaymentOrders } from '@/domain/orderExpiry'
 import type {
   CreateOrderInput,
+  CreateRentalRequestInput,
 } from '@/features/orders/orderService'
 import {
+  acceptRentalRequest as acceptRentalRequestService,
   approveEarlyReturn as approveEarlyReturnService,
   approveExtension as approveExtensionService,
   cancelOrder as cancelOrderService,
@@ -20,13 +22,16 @@ import {
   confirmOrder as confirmOrderService,
   confirmReturnByStore as confirmReturnByStoreService,
   createOrder as createOrderService,
+  createRentalRequest as createRentalRequestService,
   getOrdersForUser,
   getOrderForUser,
   payOrder as payOrderService,
   pickupOrder as pickupOrderService,
+  rejectRentalRequest as rejectRentalRequestService,
   requestEarlyReturn as requestEarlyReturnService,
   requestExtension as requestExtensionService,
   returnOrder as returnOrderService,
+  submitOrderReview as submitOrderReviewService,
 } from '@/features/orders/orderService'
 import {
   createPasswordSalt,
@@ -50,7 +55,13 @@ import type {
   WithdrawalStatus,
 } from '@/domain/types'
 import { createId } from '@/lib/id'
-import { loadAppState, resetAppState, saveAppState, STORAGE_KEY } from '@/lib/storage'
+import {
+  loadAppStateWithStatus,
+  resetAppState,
+  saveAppState,
+  STORAGE_KEY,
+  type PersistenceMode,
+} from '@/lib/storage'
 
 export interface ActionResult {
   ok: boolean
@@ -60,6 +71,43 @@ export interface ActionResult {
 }
 
 export type ToggleFavoriteResult = 'added' | 'removed' | 'auth-required'
+
+function addSettlementForOrder(
+  state: PersistedStateV1,
+  order: Order,
+  now: Date = new Date(),
+): PersistedStateV1 {
+  if (order.status !== 'COMPLETED') return state
+  const existing = state.settlements.find((item) => item.orderId === order.id)
+  if (existing) {
+    return {
+      ...state,
+      orders: state.orders.map((item) =>
+        item.id === order.id ? { ...item, settlementId: existing.id } : item,
+      ),
+    }
+  }
+
+  const settlement = {
+    id: createId('settlement'),
+    ownerId: order.ownerId,
+    campusId: order.campusId,
+    orderId: order.id,
+    amountCents: order.ownerReceivableCents ?? 0,
+    commissionCents: order.commissionCents ?? 0,
+    status: 'PENDING' as const,
+    period: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+    createdAt: now.toISOString(),
+  }
+
+  return {
+    ...state,
+    settlements: [settlement, ...state.settlements],
+    orders: state.orders.map((item) =>
+      item.id === order.id ? { ...item, settlementId: settlement.id } : item,
+    ),
+  }
+}
 
 interface RegisterInput {
   name: string
@@ -76,16 +124,31 @@ interface OwnerVehicleInput {
   rangeKm: number
   batteryCapacity: string
   topSpeedKmh: number
+  hourlyCents?: number
+  halfDayCents?: number
   dailyCents: number
   weeklyCents: number
   monthlyCents: number
   depositCents: number
+  minRentalDays?: number
+  maxRentalDays?: number
+  availableFrom?: string
+  availableTo?: string
+  coverImage?: string
+  images?: string[]
   campusId: string
+}
+
+interface HandoverRequest {
+  photos?: string[]
+  note?: string
 }
 
 interface AppDataContextValue {
   state: PersistedStateV1
   currentUser: User | null
+  persistenceMode: PersistenceMode
+  persistenceError?: string
   refreshExpiredOrders: () => void
   login: (phone: string, password: string) => Promise<ActionResult>
   register: (input: RegisterInput) => Promise<ActionResult>
@@ -103,12 +166,18 @@ interface AppDataContextValue {
   unpublishVehicle: (vehicleId: string) => ActionResult
   requestWithdrawal: (amountCents: number) => ActionResult
   reviewWithdrawal: (withdrawalId: string, status: WithdrawalStatus) => ActionResult
-  submitComplaint: (input: { orderId: string; subject: string; description: string }) => ActionResult
+  submitComplaint: (input: {
+    orderId: string
+    subject: string
+    description: string
+    evidence?: string[]
+  }) => ActionResult
   reviewComplaint: (complaintId: string, status: ComplaintStatus, resolution?: string) => ActionResult
   submitRefund: (input: { orderId: string; reason: string }) => ActionResult
   reviewRefund: (refundId: string, status: RefundStatus) => ActionResult
   settleSettlement: (settlementId: string) => ActionResult
   addCampus: (input: Omit<Campus, 'id' | 'createdAt'>) => ActionResult
+  updateCampusCommissionRate: (campusId: string, rate: number) => ActionResult
   addOperator: (input: { name: string; phone: string; campusId: string; permissions: string[] }) => Promise<ActionResult>
   toggleCampusStatus: (campusId: string) => ActionResult
   updatePlatformRules: (rules: PlatformRules) => ActionResult
@@ -120,17 +189,31 @@ interface AppDataContextValue {
   isFavorite: (bikeId: string) => boolean
   claimCoupon: (couponId: string) => ActionResult
   createOrder: (input: Omit<CreateOrderInput, 'userId'>) => ActionResult
+  createRentalRequest: (
+    input: Omit<CreateRentalRequestInput, 'userId'>,
+  ) => ActionResult
+  acceptRentalRequest: (orderId: string) => ActionResult
+  rejectRentalRequest: (orderId: string) => ActionResult
   payOrder: (orderId: string) => ActionResult
   cancelOrder: (orderId: string, reason: string) => ActionResult
+  updateHandoverPlan: (
+    orderId: string,
+    input: { location: string; time: string; note?: string },
+  ) => ActionResult
   ownerRejectOrder: (orderId: string, reason: string) => ActionResult
   confirmOrder: (orderId: string) => ActionResult
-  pickupOrder: (orderId: string) => ActionResult
-  confirmReturnByStore: (orderId: string) => ActionResult
+  pickupOrder: (orderId: string, input?: HandoverRequest) => ActionResult
+  confirmReturnByStore: (orderId: string, input?: HandoverRequest) => ActionResult
   returnOrder: (orderId: string) => ActionResult
-  requestExtension: (orderId: string, newEndDate: string) => ActionResult
+  requestExtension: (
+    orderId: string,
+    newEndDate: string,
+    newEndAt?: string,
+  ) => ActionResult
   approveExtension: (orderId: string, requestId: string) => ActionResult
-  requestEarlyReturn: (orderId: string) => ActionResult
-  approveEarlyReturn: (orderId: string) => ActionResult
+  requestEarlyReturn: (orderId: string, input?: HandoverRequest) => ActionResult
+  approveEarlyReturn: (orderId: string, input?: HandoverRequest) => ActionResult
+  submitOrderReview: (orderId: string, rating: number, content: string) => ActionResult
   getOrder: (orderId: string) => Order | undefined
   getUserOrders: () => Order[]
   resetDemoData: () => void
@@ -199,7 +282,14 @@ function addMessage(
 }
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedStateV1>(() => loadAppState())
+  const [initialLoad] = useState(() => loadAppStateWithStatus())
+  const [state, setState] = useState<PersistedStateV1>(initialLoad.state)
+  const [persistenceMode, setPersistenceMode] = useState<PersistenceMode>(
+    initialLoad.persistenceMode,
+  )
+  const [persistenceError, setPersistenceError] = useState<string | undefined>(
+    initialLoad.error,
+  )
   const stateRef = useRef(state)
 
   useEffect(() => {
@@ -225,9 +315,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
     const onStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY) {
-        const loaded = loadAppState()
-        stateRef.current = loaded
-        setState(loaded)
+        const loaded = loadAppStateWithStatus()
+        stateRef.current = loaded.state
+        setState(loaded.state)
+        setPersistenceMode(loaded.persistenceMode)
+        setPersistenceError(loaded.error)
       }
     }
 
@@ -254,6 +346,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       )
 
       if (!user) return { ok: false, message: '该手机号尚未注册。' }
+      if (user.status === 'SUSPENDED') {
+        return { ok: false, message: '该账号已被停用，请联系平台客服。' }
+      }
 
       try {
         const passwordHash = await hashPassword(password, user.passwordSalt)
@@ -452,6 +547,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           item.id === user.id
             ? {
                 ...item,
+                campusId: input.campusId,
                 ownerVerification: {
                   status: 'PENDING' as const,
                   campusId: input.campusId,
@@ -488,6 +584,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!actor.roles.includes('ADMIN') && target.campusId !== actor.campusId) {
         return { ok: false, message: '不能审核其他校园的用户。' }
       }
+      const currentVerification =
+        type === 'student' ? target.studentVerification : target.ownerVerification
+      if (currentVerification.status !== 'PENDING') {
+        return { ok: false, message: '该认证当前不在待审核状态。' }
+      }
       const record = {
         ...(type === 'student' ? target.studentVerification : target.ownerVerification),
         status: approve ? ('APPROVED' as const) : ('REJECTED' as const),
@@ -504,6 +605,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                   ? { studentVerification: record }
                   : {
                       ownerVerification: record,
+                      campusId: record.campusId ?? item.campusId,
                       roles: approve && !item.roles.includes('OWNER')
                         ? [...item.roles, 'OWNER' as const]
                         : item.roles,
@@ -541,22 +643,43 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!owner.roles.includes('OWNER')) {
         return { ok: false, message: '请先完成车主认证。' }
       }
-      const store = stateRef.current.stores.find((item) => item.campusId === input.campusId)
-      if (!store) return { ok: false, message: '该校园暂未配置取车点。' }
+      const targetCampus = stateRef.current.campuses.find(
+        (item) => item.id === input.campusId,
+      )
+      if (!targetCampus || targetCampus.status !== 'ACTIVE') {
+        return { ok: false, message: '该校园当前不可发布车辆。' }
+      }
+      if (
+        input.dailyCents <= 0 ||
+        input.weeklyCents <= 0 ||
+        input.monthlyCents <= 0 ||
+        input.depositCents < 0
+      ) {
+        return { ok: false, message: '请填写有效的出租价格与押金。' }
+      }
+      const minRentalDays = Math.max(1, input.minRentalDays ?? 1)
+      const maxRentalDays = Math.min(90, Math.max(minRentalDays, input.maxRentalDays ?? 90))
+      if (input.availableFrom && input.availableTo && input.availableFrom > input.availableTo) {
+        return { ok: false, message: '可租开始日期不能晚于结束日期。' }
+      }
+
       const vehicleId = createId('bike')
+      const coverImage = input.coverImage || '/images/bike-placeholder.svg'
       const bike: BikeModel = {
         id: vehicleId,
         name: input.name.trim(),
         brand: input.brand.trim() || '个人车主',
         modelCode: input.modelCode.trim(),
         category: input.category,
-        coverImage: '/images/bike-placeholder.svg',
-        images: ['/images/bike-placeholder.svg'],
+        coverImage,
+        images: input.images?.length ? input.images : [coverImage],
         description: input.description.trim(),
         rangeKm: input.rangeKm,
         batteryCapacity: input.batteryCapacity,
         topSpeedKmh: input.topSpeedKmh,
         pricing: {
+          hourlyCents: input.hourlyCents,
+          halfDayCents: input.halfDayCents,
           dailyCents: input.dailyCents,
           weeklyCents: input.weeklyCents,
           monthlyCents: input.monthlyCents,
@@ -582,8 +705,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         ownerId: owner.id,
         campusId: input.campusId,
         listingStatus: 'DRAFT',
-        minRentalDays: 1,
-        maxRentalDays: 90,
+        minRentalDays,
+        maxRentalDays,
+        availableFrom: input.availableFrom || undefined,
+        availableTo: input.availableTo || undefined,
       }
       let next: PersistedStateV1 = {
         ...stateRef.current,
@@ -593,8 +718,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           {
             id: createId('unit'),
             modelId: bike.id,
-            storeId: store.id,
-            plateNo: '校园·' + String(stateRef.current.units.length + 1).padStart(4, '0'),
+            ownerId: owner.id,
+            plateNo: '车主·' + String(stateRef.current.units.length + 1).padStart(4, '0'),
             status: 'AVAILABLE',
             dispatchStatus: 'NONE',
           },
@@ -630,8 +755,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                 ...(input.batteryCapacity !== undefined && { batteryCapacity: input.batteryCapacity }),
                 ...(input.topSpeedKmh !== undefined && { topSpeedKmh: input.topSpeedKmh }),
                 ...(input.campusId !== undefined && { campusId: input.campusId }),
+                ...(input.minRentalDays !== undefined && { minRentalDays: input.minRentalDays }),
+                ...(input.maxRentalDays !== undefined && { maxRentalDays: input.maxRentalDays }),
+                ...(input.availableFrom !== undefined && {
+                  availableFrom: input.availableFrom || undefined,
+                }),
+                ...(input.availableTo !== undefined && {
+                  availableTo: input.availableTo || undefined,
+                }),
+                ...(input.coverImage !== undefined && { coverImage: input.coverImage }),
+                ...(input.images !== undefined && { images: input.images }),
                 pricing: {
                   ...item.pricing,
+                  ...(input.hourlyCents !== undefined && { hourlyCents: input.hourlyCents }),
+                  ...(input.halfDayCents !== undefined && { halfDayCents: input.halfDayCents }),
                   ...(input.dailyCents !== undefined && { dailyCents: input.dailyCents }),
                   ...(input.weeklyCents !== undefined && { weeklyCents: input.weeklyCents }),
                   ...(input.monthlyCents !== undefined && { monthlyCents: input.monthlyCents }),
@@ -679,6 +816,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!vehicle) return { ok: false, message: '车辆不存在。' }
       if (!actor.roles.includes('ADMIN') && vehicle.campusId !== actor.campusId) {
         return { ok: false, message: '不能审核其他校园的车辆。' }
+      }
+      if (vehicle.listingStatus !== 'PENDING_REVIEW') {
+        return { ok: false, message: '该车辆当前不在待审核状态。' }
       }
       const next = {
         ...stateRef.current,
@@ -755,6 +895,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!owner) return { ok: false, message: '请先登录。' }
       if (!owner.roles.includes('OWNER')) return { ok: false, message: '请先完成车主认证。' }
       if (amountCents <= 0) return { ok: false, message: '提现金额必须大于 0。' }
+
+      const settledCents = stateRef.current.settlements
+        .filter((item) => item.ownerId === owner.id && item.status === 'SETTLED')
+        .reduce((sum, item) => sum + item.amountCents, 0)
+      const withdrawnCents = stateRef.current.withdrawals
+        .filter((item) => item.ownerId === owner.id && item.status !== 'REJECTED')
+        .reduce((sum, item) => sum + item.amountCents, 0)
+      const availableCents = Math.max(0, settledCents - withdrawnCents)
+      if (amountCents > availableCents) {
+        return { ok: false, message: '提现金额超过当前可结算余额。' }
+      }
+
       const next = {
         ...stateRef.current,
         withdrawals: [
@@ -784,6 +936,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       const withdrawal = stateRef.current.withdrawals.find((item) => item.id === withdrawalId)
       if (!withdrawal) return { ok: false, message: '提现记录不存在。' }
+      const validTransition =
+        (withdrawal.status === 'PENDING' &&
+          (status === 'APPROVED' || status === 'REJECTED')) ||
+        (withdrawal.status === 'APPROVED' && status === 'PAID')
+      if (!validTransition) {
+        return { ok: false, message: '该提现申请当前状态不允许此操作。' }
+      }
       if (!actor.roles.includes('ADMIN') && withdrawal.campusId !== actor.campusId) {
         return { ok: false, message: '不能处理其他校园的提现。' }
       }
@@ -802,12 +961,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const submitComplaint = useCallback(
-    (input: { orderId: string; subject: string; description: string }): ActionResult => {
+    (input: {
+      orderId: string
+      subject: string
+      description: string
+      evidence?: string[]
+    }): ActionResult => {
       const user = currentUser
       if (!user) return { ok: false, message: '请先登录。' }
       const order = stateRef.current.orders.find((item) => item.id === input.orderId)
-      if (!order || order.userId !== user.id) {
-        return { ok: false, message: '只能投诉自己的订单。' }
+      if (
+        !order ||
+        (order.userId !== user.id && order.ownerId !== user.id)
+      ) {
+        return { ok: false, message: '只能针对自己参与的订单提交投诉。' }
       }
       const next = {
         ...stateRef.current,
@@ -820,7 +987,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             campusId: order.campusId,
             subject: input.subject.trim(),
             description: input.description.trim(),
-            evidence: [],
+            evidence: input.evidence ?? [],
             status: 'PENDING' as const,
             createdAt: new Date().toISOString(),
           },
@@ -842,6 +1009,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       const complaint = stateRef.current.complaints.find((item) => item.id === complaintId)
       if (!complaint) return { ok: false, message: '投诉不存在。' }
+      if (complaint.status !== 'PENDING' && complaint.status !== 'IN_REVIEW') {
+        return { ok: false, message: '该投诉已处理。' }
+      }
       if (!actor.roles.includes('ADMIN') && complaint.campusId !== actor.campusId) {
         return { ok: false, message: '不能处理其他校园的投诉。' }
       }
@@ -872,6 +1042,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!order || order.userId !== user.id) {
         return { ok: false, message: '只能为自己的订单申请退款。' }
       }
+      if (
+        stateRef.current.refunds.some(
+          (item) => item.orderId === order.id && item.status === 'PENDING',
+        )
+      ) {
+        return { ok: false, message: '该订单已有待处理的退款申请。' }
+      }
+      const refundableCents = Math.max(
+        0,
+        order.payment.amountPaidCents - order.payment.refundedCents,
+      )
+      if (refundableCents <= 0) {
+        return { ok: false, message: '该订单当前没有可退金额。' }
+      }
+      if (!input.reason.trim()) {
+        return { ok: false, message: '请填写退款原因。' }
+      }
       const next = {
         ...stateRef.current,
         refunds: [
@@ -880,7 +1067,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             orderId: order.id,
             userId: user.id,
             campusId: order.campusId,
-            amountCents: order.payment.amountPaidCents,
+            amountCents: refundableCents,
             reason: input.reason.trim(),
             status: 'PENDING' as const,
             createdAt: new Date().toISOString(),
@@ -903,18 +1090,68 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       const refund = stateRef.current.refunds.find((item) => item.id === refundId)
       if (!refund) return { ok: false, message: '退款记录不存在。' }
+      if (refund.status !== 'PENDING') {
+        return { ok: false, message: '该退款申请已处理。' }
+      }
       if (!actor.roles.includes('ADMIN') && refund.campusId !== actor.campusId) {
         return { ok: false, message: '不能处理其他校园的退款。' }
       }
-      const next = {
+
+      // 演示支付没有真实网关：通过退款即视为完成模拟退款。
+      const effectiveStatus: RefundStatus =
+        status === 'APPROVED' ? 'REFUNDED' : status
+      const applyRefund = effectiveStatus === 'REFUNDED'
+      const processedAt = new Date().toISOString()
+
+      const next: PersistedStateV1 = {
         ...stateRef.current,
         refunds: stateRef.current.refunds.map((item) =>
           item.id === refundId
-            ? { ...item, status, processedAt: new Date().toISOString() }
+            ? { ...item, status: effectiveStatus, processedAt }
             : item,
         ),
+        orders: stateRef.current.orders.map((order) => {
+          if (order.id !== refund.orderId || !applyRefund) return order
+          const refundedCents = Math.min(
+            order.payment.amountPaidCents,
+            Math.max(order.payment.refundedCents, refund.amountCents),
+          )
+          const fullyRefunded = refundedCents >= order.payment.amountPaidCents
+          return {
+            ...order,
+            payment: {
+              ...order.payment,
+              status: fullyRefunded ? 'REFUNDED' : order.payment.status,
+              refundedCents,
+            },
+            depositStatus: fullyRefunded ? 'REFUNDED' : order.depositStatus,
+            ...(fullyRefunded && order.status === 'COMPLETED'
+              ? { commissionCents: 0, ownerReceivableCents: 0 }
+              : {}),
+          }
+        }),
+        settlements: stateRef.current.settlements.map((settlement) =>
+          applyRefund &&
+          settlement.orderId === refund.orderId &&
+          settlement.status === 'PENDING'
+            ? {
+                ...settlement,
+                amountCents: 0,
+                commissionCents: 0,
+              }
+            : settlement,
+        ),
       }
-      commit(addAudit(next, actor, '处理退款', 'refund', refundId, status))
+      commit(
+        addAudit(
+          next,
+          actor,
+          '处理退款',
+          'refund',
+          refundId,
+          `${effectiveStatus} · ${refund.amountCents / 100} 元`,
+        ),
+      )
       return { ok: true }
     },
     [commit, currentUser, hasPermission],
@@ -929,6 +1166,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       const settlement = stateRef.current.settlements.find((item) => item.id === settlementId)
       if (!settlement) return { ok: false, message: '结算记录不存在。' }
+      if (settlement.status !== 'PENDING') {
+        return { ok: false, message: '该结算记录已完成。' }
+      }
       if (!actor.roles.includes('ADMIN') && settlement.campusId !== actor.campusId) {
         return { ok: false, message: '不能处理其他校园的结算。' }
       }
@@ -958,6 +1198,38 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         ],
       }
       commit(addAudit(next, actor, '添加校园', 'campus', input.name, input.name))
+      return { ok: true }
+    },
+    [commit, currentUser],
+  )
+
+  const updateCampusCommissionRate = useCallback(
+    (campusId: string, rate: number): ActionResult => {
+      const actor = currentUser
+      if (!actor?.roles.includes('ADMIN')) {
+        return { ok: false, message: '仅超级管理员可以调整校园佣金比例。' }
+      }
+      if (!Number.isFinite(rate) || rate < 0 || rate > 1) {
+        return { ok: false, message: '佣金比例需在 0 到 1 之间。' }
+      }
+      const campus = stateRef.current.campuses.find((item) => item.id === campusId)
+      if (!campus) return { ok: false, message: '校园不存在。' }
+      const next = {
+        ...stateRef.current,
+        campuses: stateRef.current.campuses.map((item) =>
+          item.id === campusId ? { ...item, commissionRate: rate } : item,
+        ),
+      }
+      commit(
+        addAudit(
+          next,
+          actor,
+          '调整校园佣金',
+          'campus',
+          campusId,
+          `${campus.name}：${(campus.commissionRate * 100).toFixed(1)}% → ${(rate * 100).toFixed(1)}%`,
+        ),
+      )
       return { ok: true }
     },
     [commit, currentUser],
@@ -1031,6 +1303,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     (rules: PlatformRules): ActionResult => {
       const actor = currentUser
       if (!actor?.roles.includes('ADMIN')) return { ok: false, message: '仅超级管理员可以修改平台规则。' }
+      if (
+        !Number.isFinite(rules.commissionRate) ||
+        rules.commissionRate < 0 ||
+        rules.commissionRate > 1
+      ) {
+        return { ok: false, message: '佣金比例需在 0 到 1 之间。' }
+      }
       commit(addAudit({ ...stateRef.current, platformRules: rules }, actor, '更新平台规则', 'rules', 'platform', '修改平台规则'))
       return { ok: true }
     },
@@ -1198,6 +1477,101 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [commit, currentUser],
   )
 
+  const createRentalRequest = useCallback(
+    (
+      input: Omit<CreateRentalRequestInput, 'userId'>,
+    ): ActionResult => {
+      const user = currentUser
+      if (!user) return { ok: false, message: '请先登录后提交预约申请。' }
+      try {
+        const result = createRentalRequestService(stateRef.current, {
+          ...input,
+          userId: user.id,
+        })
+        const bike = stateRef.current.bikes.find(
+          (item) => item.id === result.order.bikeModelId,
+        )
+        let next = addMessage(
+          result.state,
+          user.id,
+          '预约申请已提交',
+          '申请已发送给车主，车主接受后再进行支付。',
+          'ORDER',
+          '/account/orders/' + result.order.id,
+        )
+        next = addMessage(
+          next,
+          result.order.ownerId,
+          '新的租赁申请',
+          `${user.name} 申请了 ${bike?.name ?? '你的车辆'}，请到车主中心处理。`,
+          'ORDER',
+          '/owner/orders',
+        )
+        commit(next)
+        return { ok: true, orderId: result.order.id }
+      } catch (error) {
+        return toErrorResult(error)
+      }
+    },
+    [commit, currentUser],
+  )
+
+  const acceptRentalRequest = useCallback(
+    (orderId: string): ActionResult => {
+      const user = currentUser
+      if (!user) return { ok: false, message: '请先登录。' }
+      try {
+        const result = acceptRentalRequestService(
+          stateRef.current,
+          orderId,
+          user.id,
+        )
+        commit(
+          addMessage(
+            result.state,
+            result.order.userId,
+            '车主已接受预约',
+            '请在 15 分钟内完成支付，超时后时间段将自动释放。',
+            'ORDER',
+            '/account/orders/' + orderId,
+          ),
+        )
+        return { ok: true, orderId }
+      } catch (error) {
+        return toErrorResult(error)
+      }
+    },
+    [commit, currentUser],
+  )
+
+  const rejectRentalRequest = useCallback(
+    (orderId: string): ActionResult => {
+      const user = currentUser
+      if (!user) return { ok: false, message: '请先登录。' }
+      try {
+        const result = rejectRentalRequestService(
+          stateRef.current,
+          orderId,
+          user.id,
+        )
+        commit(
+          addMessage(
+            result.state,
+            result.order.userId,
+            '车主拒绝了预约申请',
+            '该预约时间段已释放，可以重新选择其他车辆或时间。',
+            'ORDER',
+            '/account/orders/' + orderId,
+          ),
+        )
+        return { ok: true, orderId }
+      } catch (error) {
+        return toErrorResult(error)
+      }
+    },
+    [commit, currentUser],
+  )
+
   const payOrder = useCallback(
     (orderId: string): ActionResult => {
       const user = currentUser
@@ -1208,7 +1582,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       try {
         const result = payOrderService(expiry.state, orderId, user.id)
-        commit(addMessage(result.state, user.id, '支付成功', '订单已进入待车主确认/待取车流程。', 'PAYMENT', '/account/orders/' + orderId))
+        let next = addMessage(
+          result.state,
+          user.id,
+          '支付成功',
+          result.order.status === 'AWAITING_PICKUP'
+            ? '订单已进入待取车状态。'
+            : '订单已进入待车主确认流程。',
+          'PAYMENT',
+          '/account/orders/' + orderId,
+        )
+        if (result.order.schemaVersion === 2) {
+          next = addMessage(
+            next,
+            result.order.ownerId,
+            '租客已完成支付',
+            '订单已进入待取车状态，请与租客约定线下交接。',
+            'PAYMENT',
+            '/owner/orders',
+          )
+        }
+        commit(next)
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
@@ -1237,6 +1631,54 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [commit, currentUser],
   )
 
+  const updateHandoverPlan = useCallback(
+    (
+      orderId: string,
+      input: { location: string; time: string; note?: string },
+    ): ActionResult => {
+      const user = currentUser
+      if (!user) return { ok: false, message: '请先登录。' }
+      const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!order) return { ok: false, message: '订单不存在。' }
+      if (order.userId !== user.id && order.ownerId !== user.id) {
+        return { ok: false, message: '只有订单租客或车主可以约定交接。' }
+      }
+      if (
+        !['PENDING_CONFIRMATION', 'AWAITING_PICKUP', 'IN_USE', 'RETURN_REQUESTED'].includes(
+          order.status,
+        )
+      ) {
+        return { ok: false, message: '当前订单状态不能约定交接。' }
+      }
+      if (!input.location.trim() || !input.time.trim()) {
+        return { ok: false, message: '请填写交接地点和时间。' }
+      }
+      const timestamp = new Date().toISOString()
+      const next = {
+        ...stateRef.current,
+        orders: stateRef.current.orders.map((item) =>
+          item.id === orderId
+            ? {
+                ...item,
+                handoverPlan: {
+                  location: input.location.trim(),
+                  time: input.time.trim(),
+                  note: input.note?.trim() || undefined,
+                  updatedBy:
+                    user.id === item.ownerId ? ('OWNER' as const) : ('TENANT' as const),
+                  updatedAt: timestamp,
+                },
+                updatedAt: timestamp,
+              }
+            : item,
+        ),
+      }
+      commit(next)
+      return { ok: true, orderId }
+    },
+    [commit, currentUser],
+  )
+
   const ownerRejectOrder = useCallback(
     (orderId: string, reason: string): ActionResult => {
       const owner = currentUser
@@ -1261,74 +1703,114 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [commit, currentUser],
   )
 
+  const commissionRateFor = useCallback((campusId: string): number => {
+    const campus = stateRef.current.campuses.find((item) => item.id === campusId)
+    return campus?.commissionRate ?? stateRef.current.platformRules.commissionRate
+  }, [])
+
   const confirmOrder = useCallback(
     (orderId: string): ActionResult => {
+      const user = currentUser
       const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!user) return { ok: false, message: '请先登录。' }
       if (!order) return { ok: false, message: '订单不存在。' }
-      if (!canHandleOrder(order, ['owner', 'staff'])) {
-        return { ok: false, message: '无权确认该订单。' }
+      if (!canHandleOrder(order, ['owner'])) {
+        return { ok: false, message: '只有该车辆的车主可以接受租赁申请。' }
       }
       try {
-        const result = confirmOrderService(stateRef.current, orderId)
+        const result = confirmOrderService(stateRef.current, orderId, new Date(), user.id)
         const nextOrder = result.order
-        commit(addMessage(result.state, nextOrder.userId, '车主已确认订单', '请按预约时间取车。', 'ORDER', '/account/orders/' + orderId))
+        commit(addMessage(result.state, nextOrder.userId, '车主已接受租赁申请', '请与车主约定线下取车时间与地点。', 'ORDER', '/account/orders/' + orderId))
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
       }
     },
-    [canHandleOrder, commit],
+    [canHandleOrder, commit, currentUser],
   )
 
   const pickupOrder = useCallback(
-    (orderId: string): ActionResult => {
+    (orderId: string, input?: HandoverRequest): ActionResult => {
+      const user = currentUser
       const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!user) return { ok: false, message: '请先登录。' }
       if (!order) return { ok: false, message: '订单不存在。' }
-      if (!canHandleOrder(order, ['tenant', 'owner', 'staff'])) {
+      if (!canHandleOrder(order, ['tenant', 'owner'])) {
         return { ok: false, message: '无权确认该订单取车。' }
       }
       try {
-        const result = pickupOrderService(stateRef.current, orderId)
+        const result = pickupOrderService(
+          stateRef.current,
+          orderId,
+          { actorId: user.id, photos: input?.photos, note: input?.note },
+        )
         const nextOrder = result.order
-        commit(addMessage(result.state, nextOrder.userId, '已确认取车', '祝你骑行愉快。', 'PICKUP', '/account/orders/' + orderId))
+        commit(addMessage(result.state, nextOrder.userId, '取车交接已确认', '祝你骑行愉快。', 'PICKUP', '/account/orders/' + orderId))
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
       }
     },
-    [canHandleOrder, commit],
+    [canHandleOrder, commit, currentUser],
   )
 
   const confirmReturnByStore = useCallback(
-    (orderId: string): ActionResult => {
+    (orderId: string, input?: HandoverRequest): ActionResult => {
+      const user = currentUser
       const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!user) return { ok: false, message: '请先登录。' }
       if (!order) return { ok: false, message: '订单不存在。' }
-      if (!canHandleOrder(order, ['owner', 'staff'])) {
-        return { ok: false, message: '无权确认该订单还车。' }
+      if (!canHandleOrder(order, ['owner'])) {
+        return { ok: false, message: '只有该车辆的车主可以确认还车。' }
       }
       try {
-        const result = confirmReturnByStoreService(stateRef.current, orderId)
+        const result = confirmReturnByStoreService(
+          stateRef.current,
+          orderId,
+          {
+            actorId: user.id,
+            photos: input?.photos,
+            note: input?.note,
+            commissionRate: commissionRateFor(order.campusId),
+          },
+        )
         const nextOrder = result.order
-        commit(addMessage(result.state, nextOrder.userId, '还车已确认', '订单已完成，押金已模拟退还。', 'RETURN', '/account/orders/' + orderId))
+        commit(
+          addMessage(
+            addSettlementForOrder(result.state, nextOrder),
+            nextOrder.userId,
+            '还车已确认',
+            nextOrder.returnSettlement?.status === 'NEGOTIATION_REQUIRED'
+              ? '订单已完成，押金已模拟退还；超时费用待双方协商确认。'
+              : nextOrder.returnSettlement &&
+                  (nextOrder.returnSettlement.overtimeFeeCents ?? 0) > 0
+                ? '订单已完成，超时费用已记录在还车结算中。'
+                : '订单已完成，押金已模拟退还，平台佣金已记录。',
+            'RETURN',
+            '/account/orders/' + orderId,
+          ),
+        )
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
       }
     },
-    [canHandleOrder, commit],
+    [canHandleOrder, commit, commissionRateFor, currentUser],
   )
 
   const returnOrder = useCallback(
     (orderId: string): ActionResult => {
       const user = currentUser
+      const order = stateRef.current.orders.find((item) => item.id === orderId)
       if (!user) return { ok: false, message: '请先登录。' }
+      if (!order) return { ok: false, message: '订单不存在。' }
       try {
         const result = returnOrderService(
           stateRef.current,
           orderId,
           user.id,
         )
-        commit(result.state)
+        commit(addSettlementForOrder(result.state, result.order))
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
@@ -1338,7 +1820,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const requestExtension = useCallback(
-    (orderId: string, newEndDate: string): ActionResult => {
+    (orderId: string, newEndDate: string, newEndAt?: string): ActionResult => {
       const user = currentUser
       if (!user) return { ok: false, message: '请先登录。' }
       try {
@@ -1347,6 +1829,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           orderId,
           user.id,
           newEndDate,
+          new Date(),
+          newEndAt,
         )
         commit(result.state)
         return { ok: true, orderId }
@@ -1359,16 +1843,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const approveExtension = useCallback(
     (orderId: string, requestId: string): ActionResult => {
+      const user = currentUser
       const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!user) return { ok: false, message: '请先登录。' }
       if (!order) return { ok: false, message: '订单不存在。' }
-      if (!canHandleOrder(order, ['owner', 'staff'])) {
-        return { ok: false, message: '无权审核该续租申请。' }
+      if (!canHandleOrder(order, ['owner'])) {
+        return { ok: false, message: '只有该车辆的车主可以审核续租申请。' }
       }
       try {
         const result = approveExtensionService(
           stateRef.current,
           orderId,
           requestId,
+          new Date(),
+          user.id,
         )
         commit(result.state)
         return { ok: true, orderId }
@@ -1376,11 +1864,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         return toErrorResult(error)
       }
     },
-    [canHandleOrder, commit],
+    [canHandleOrder, commit, currentUser],
   )
 
   const requestEarlyReturn = useCallback(
-    (orderId: string): ActionResult => {
+    (orderId: string, input?: HandoverRequest): ActionResult => {
       const user = currentUser
       if (!user) return { ok: false, message: '请先登录。' }
       try {
@@ -1388,8 +1876,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           stateRef.current,
           orderId,
           user.id,
+          input?.photos ?? [],
+          input?.note,
         )
-        commit(result.state)
+        commit(
+          addMessage(
+            result.state,
+            result.order.ownerId,
+            '租客提交还车申请',
+            '请核对实际归还时间、交接照片和超时情况后确认还车。',
+            'RETURN',
+            '/owner/handover',
+          ),
+        )
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
@@ -1399,21 +1898,65 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const approveEarlyReturn = useCallback(
-    (orderId: string): ActionResult => {
+    (orderId: string, input?: HandoverRequest): ActionResult => {
+      const user = currentUser
       const order = stateRef.current.orders.find((item) => item.id === orderId)
+      if (!user) return { ok: false, message: '请先登录。' }
       if (!order) return { ok: false, message: '订单不存在。' }
-      if (!canHandleOrder(order, ['owner', 'staff'])) {
-        return { ok: false, message: '无权确认该还车申请。' }
+      if (!canHandleOrder(order, ['owner'])) {
+        return { ok: false, message: '只有该车辆的车主可以确认还车。' }
       }
       try {
-        const result = approveEarlyReturnService(stateRef.current, orderId)
+        const result = approveEarlyReturnService(
+          stateRef.current,
+          orderId,
+          {
+            actorId: user.id,
+            photos: input?.photos,
+            note: input?.note,
+            commissionRate: commissionRateFor(order.campusId),
+          },
+        )
+        const nextOrder = result.order
+        commit(
+          addMessage(
+            addSettlementForOrder(result.state, nextOrder),
+            nextOrder.userId,
+            '还车已确认',
+            nextOrder.returnSettlement?.status === 'NEGOTIATION_REQUIRED'
+              ? '订单已完成；超时费用待双方协商确认。'
+              : '订单已完成，押金已模拟退还。',
+            'RETURN',
+            '/account/orders/' + orderId,
+          ),
+        )
+        return { ok: true, orderId }
+      } catch (error) {
+        return toErrorResult(error)
+      }
+    },
+    [canHandleOrder, commit, commissionRateFor, currentUser],
+  )
+
+  const submitOrderReview = useCallback(
+    (orderId: string, rating: number, content: string): ActionResult => {
+      const user = currentUser
+      if (!user) return { ok: false, message: '请先登录。' }
+      try {
+        const result = submitOrderReviewService(
+          stateRef.current,
+          orderId,
+          user.id,
+          rating,
+          content,
+        )
         commit(result.state)
         return { ok: true, orderId }
       } catch (error) {
         return toErrorResult(error)
       }
     },
-    [canHandleOrder, commit],
+    [commit, currentUser],
   )
 
   const getOrder = useCallback(
@@ -1437,6 +1980,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       currentUser,
+      persistenceMode,
+      persistenceError,
       refreshExpiredOrders,
       login,
       register,
@@ -1460,6 +2005,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reviewRefund,
       settleSettlement,
       addCampus,
+      updateCampusCommissionRate,
       addOperator,
       toggleCampusStatus,
       updatePlatformRules,
@@ -1471,8 +2017,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       isFavorite,
       claimCoupon,
       createOrder,
+      createRentalRequest,
+      acceptRentalRequest,
+      rejectRentalRequest,
       payOrder,
       cancelOrder,
+      updateHandoverPlan,
       ownerRejectOrder,
       confirmOrder,
       pickupOrder,
@@ -1482,6 +2032,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       approveExtension,
       requestEarlyReturn,
       approveEarlyReturn,
+      submitOrderReview,
       getOrder,
       getUserOrders,
       resetDemoData,
@@ -1489,6 +2040,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [
       state,
       currentUser,
+      persistenceMode,
+      persistenceError,
       refreshExpiredOrders,
       login,
       register,
@@ -1499,8 +2052,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       isFavorite,
       claimCoupon,
       createOrder,
+      createRentalRequest,
+      acceptRentalRequest,
+      rejectRentalRequest,
       payOrder,
       cancelOrder,
+      updateHandoverPlan,
       ownerRejectOrder,
       confirmOrder,
       pickupOrder,
@@ -1510,6 +2067,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       approveExtension,
       requestEarlyReturn,
       approveEarlyReturn,
+      submitOrderReview,
       getOrder,
       getUserOrders,
       resetDemoData,

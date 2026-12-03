@@ -20,6 +20,10 @@ import {
   getRemainingMinutes,
 } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
+import {
+  formatShanghaiDateTime,
+  isPaymentDeadlineReached,
+} from '@/domain/rentalTime'
 import { useAppData } from '@/features/appData/AppDataContext'
 
 export function PaymentPage() {
@@ -35,19 +39,22 @@ export function PaymentPage() {
   const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [clock, setClock] = useState(() => Date.now())
   const order = orderId ? getOrder(orderId) : undefined
   const bike = order
     ? state.bikes.find((item) => item.id === order.bikeModelId)
     : undefined
-  const pickupStore = order
-    ? state.stores.find((item) => item.id === order.pickupStoreId)
-    : undefined
-  const returnStore = order
-    ? state.stores.find((item) => item.id === order.returnStoreId)
+  const owner = order
+    ? state.users.find((item) => item.id === order.ownerId)
     : undefined
 
   useEffect(() => {
     refreshExpiredOrders()
+    const timer = window.setInterval(() => {
+      setClock(Date.now())
+      refreshExpiredOrders()
+    }, 30_000)
+    return () => window.clearInterval(timer)
   }, [refreshExpiredOrders])
 
   if (!order) {
@@ -66,29 +73,100 @@ export function PaymentPage() {
     )
   }
 
-  if (order.status !== 'PENDING_PAYMENT') {
+  const isNewFlow = order.schemaVersion === 2
+  const deadlineAt = isNewFlow ? order.paymentDeadline : order.expiresAt
+  const deadlineReached = Boolean(
+    deadlineAt && isPaymentDeadlineReached(deadlineAt, new Date(clock)),
+  )
+  const canPay = isNewFlow
+    ? order.status === 'PENDING_PAYMENT' &&
+      Boolean(order.acceptedAt) &&
+      Boolean(deadlineAt) &&
+      !deadlineReached &&
+      order.payment.status === 'UNPAID'
+    : order.status === 'PENDING_PAYMENT'
+
+  if (!canPay) {
+    const isPaid =
+      order.payment.status === 'PAID' ||
+      order.status === 'AWAITING_PICKUP' ||
+      order.status === 'IN_USE' ||
+      order.status === 'RETURN_REQUESTED' ||
+      order.status === 'COMPLETED'
+    const canRebook =
+      isNewFlow &&
+      (order.status === 'REJECTED' ||
+        order.status === 'PAYMENT_EXPIRED' ||
+        order.status === 'CANCELLED' ||
+        deadlineReached)
+
+    const title = isNewFlow
+      ? order.status === 'PENDING_OWNER_ACCEPTANCE'
+        ? '等待车主接受预约'
+        : order.status === 'REJECTED'
+          ? '车主已拒绝预约'
+          : order.status === 'PAYMENT_EXPIRED' || deadlineReached
+            ? '支付已超时'
+            : isPaid
+              ? '订单已支付'
+              : order.status === 'CANCELLED'
+                ? '订单已取消'
+                : '订单尚未进入支付阶段'
+      : order.status === 'CANCELLED'
+        ? '订单已取消'
+        : '订单无需支付'
+
+    const description = isNewFlow
+      ? order.status === 'PENDING_OWNER_ACCEPTANCE'
+        ? '车主接受预约后，你才可以在 15 分钟内完成支付。'
+        : order.status === 'REJECTED'
+          ? '该预约时间段已释放，可以重新选择其他车辆或时间。'
+          : order.status === 'PAYMENT_EXPIRED' || deadlineReached
+            ? '支付截止时间已过，预约时间段已释放，请重新预约。'
+            : isPaid
+              ? '该订单已完成支付，可以查看订单详情。'
+              : order.status === 'CANCELLED'
+                ? '该订单已取消，预约时间段已释放。'
+                : '该订单当前不可支付。'
+      : order.status === 'CANCELLED'
+        ? '该订单已取消或支付超时，预约时段已释放。'
+        : '该订单已完成支付，可以查看订单详情。'
+
     return (
       <Container className="py-20">
         <EmptyState
-          title={order.status === 'CANCELLED' ? '订单已取消' : '订单无需支付'}
-          description={
-            order.status === 'CANCELLED'
-              ? '该订单已取消或支付超时，库存已释放。'
-              : '该订单已完成支付，可以查看订单详情。'
-          }
+          title={title}
+          description={description}
           action={
-            <ButtonLink to={`/account/orders/${order.id}`} size="sm">
-              查看订单
-            </ButtonLink>
+            <div className="flex flex-wrap justify-center gap-2">
+              <ButtonLink to={`/account/orders/${order.id}`} size="sm">
+                查看订单
+              </ButtonLink>
+              {canRebook ? (
+                <ButtonLink
+                  to={`/bikes/${order.bikeModelId}`}
+                  variant="secondary"
+                  size="sm"
+                >
+                  重新预约
+                </ButtonLink>
+              ) : null}
+            </div>
           }
         />
       </Container>
     )
   }
 
-  const remaining = order.expiresAt
-    ? getRemainingMinutes(order.expiresAt)
-    : 15
+  const remaining = deadlineAt
+    ? getRemainingMinutes(deadlineAt, new Date(clock))
+    : isNewFlow
+      ? 0
+      : 15
+  const scheduleLabel =
+    order.startAt && order.endAt
+      ? `${formatShanghaiDateTime(order.startAt)} — ${formatShanghaiDateTime(order.endAt)}`
+      : `${formatDateRange(order.startDate, order.endDate)} · ${order.rentalDays} 天`
 
   const handlePay = () => {
     setPaying(true)
@@ -157,21 +235,37 @@ export function PaymentPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">{bike?.name}</p>
+                <p className="mt-1 text-xs text-ink-3">{scheduleLabel}</p>
                 <p className="mt-1 text-xs text-ink-3">
-                  {formatDateRange(order.startDate, order.endDate)} · {order.rentalDays} 天
-                </p>
-                <p className="mt-1 text-xs text-ink-3">
-                  {pickupStore?.name} → {returnStore?.name}
+                  车主：{owner?.name ?? '个人车主'} · 线下自行交接
                 </p>
               </div>
             </div>
 
             <div className="mt-5 grid gap-3 text-xs text-ink-2 sm:grid-cols-2">
-              <p>取车：{order.startDate} · {pickupStore?.address}</p>
-              <p>还车：{order.endDate} · {returnStore?.address}</p>
+              <p>
+                租赁开始：
+                {order.startAt
+                  ? formatShanghaiDateTime(order.startAt)
+                  : order.startDate}
+              </p>
+              <p>
+                租赁结束：
+                {order.endAt
+                  ? formatShanghaiDateTime(order.endAt)
+                  : order.endDate}
+              </p>
               <p>租车人：{order.renter.name} · {order.renter.phone}</p>
               <p>下单时间：{formatDateTime(order.createdAt)}</p>
+              {isNewFlow && deadlineAt ? (
+                <p className="sm:col-span-2 text-warning">
+                  支付截止：{formatShanghaiDateTime(deadlineAt)}
+                </p>
+              ) : null}
             </div>
+            <p className="mt-3 rounded-lg bg-warm-50 px-3 py-2 text-xs leading-5 text-ink-3">
+              支付后请通过订单与车主沟通，自行约定线下取车和还车的地点与时间，并在交接时留存照片。
+            </p>
           </section>
 
           <section className="surface-card p-5 sm:p-6">
@@ -242,7 +336,7 @@ export function PaymentPage() {
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
         title="取消待支付订单？"
-        description="订单取消后会立即释放库存，且无法恢复。"
+        description="订单取消后会立即释放预约时段，且无法恢复。"
         footer={
           <>
             <Button variant="secondary" onClick={() => setCancelOpen(false)}>

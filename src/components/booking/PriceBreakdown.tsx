@@ -1,6 +1,6 @@
 import { formatMoney } from '@/domain/money'
 import { formatPlanLines } from '@/domain/pricing'
-import type { PriceQuote } from '@/domain/types'
+import type { OrderPricingSnapshot, PriceQuote } from '@/domain/types'
 import { cn } from '@/lib/cn'
 
 export interface PriceBreakdownProps {
@@ -9,11 +9,78 @@ export interface PriceBreakdownProps {
   showBaseRent?: boolean
 }
 
+function isTimePricing(quote: PriceQuote): quote is OrderPricingSnapshot {
+  return (
+    'durationMinutes' in quote &&
+    'selectedPlanId' in quote &&
+    'insuranceDays' in quote
+  )
+}
+
 export function PriceBreakdown({
   quote,
   className,
   showBaseRent = true,
 }: PriceBreakdownProps) {
+  if (isTimePricing(quote)) {
+    return (
+      <div className={cn('space-y-2.5 text-sm', className)}>
+        <Row
+          label="套餐组合"
+          hint={formatPlanLines(quote.planLines)}
+          value={formatMoney(quote.rentSubtotalCents)}
+        />
+        {quote.couponDiscountCents > 0 ? (
+          <Row
+            label="优惠券"
+            value={`-${formatMoney(quote.couponDiscountCents)}`}
+            tone="discount"
+          />
+        ) : null}
+        {quote.discountCents > 0 ? (
+          <Row
+            label="优惠后租金"
+            value={formatMoney(quote.netRentCents)}
+          />
+        ) : null}
+        <Row
+          label="保险"
+          hint={
+            quote.insuranceSelected
+              ? `${quote.insuranceDays} 天`
+              : '未选择'
+          }
+          value={
+            quote.insuranceSelected
+              ? formatMoney(quote.insuranceCents)
+              : '¥0'
+          }
+        />
+        {quote.overtimeFeeCents > 0 ? (
+          <Row label="超时费" value={formatMoney(quote.overtimeFeeCents)} />
+        ) : null}
+        <div className="border-t border-line pt-3">
+          <Row
+            label="应付租金"
+            value={formatMoney(quote.amountDueCents)}
+            strong
+          />
+        </div>
+        <Row
+          label="押金"
+          hint="还车确认或取消后按平台规则退还"
+          value={formatMoney(quote.depositCents)}
+        />
+        <div className="flex items-end justify-between gap-4 border-t border-line pt-3">
+          <span className="text-sm font-medium text-ink">应付合计</span>
+          <span className="num text-xl font-semibold text-brand-700">
+            {formatMoney(quote.totalChargeCents)}
+          </span>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={cn('space-y-2.5 text-sm', className)}>
       {showBaseRent ? (
@@ -44,11 +111,13 @@ export function PriceBreakdown({
         value={quote.insuranceSelected ? formatMoney(quote.insuranceCents) : '¥0'}
       />
 
-      <Row
-        label="异地还车费"
-        hint={quote.oneWayFeeCents > 0 ? '取还门店不同' : '同店取还'}
-        value={formatMoney(quote.oneWayFeeCents)}
-      />
+      {quote.oneWayFeeCents > 0 ? (
+        <Row
+          label="异地还车费"
+          hint="历史订单费用"
+          value={formatMoney(quote.oneWayFeeCents)}
+        />
+      ) : null}
 
       {quote.couponDiscountCents > 0 ? (
         <Row
@@ -60,7 +129,7 @@ export function PriceBreakdown({
 
       <div className="border-t border-line pt-3">
         <Row
-          label="租金及服务费"
+          label="租金小计"
           value={formatMoney(quote.amountDueCents)}
           strong
         />
@@ -68,7 +137,7 @@ export function PriceBreakdown({
 
       <Row
         label="押金"
-        hint="还车或取消后模拟退还"
+        hint="还车确认或取消后按平台规则退还"
         value={formatMoney(quote.depositCents)}
       />
 

@@ -10,8 +10,7 @@ import { useAppData } from '@/features/appData/AppDataContext'
 export function OrderCard({ order }: { order: Order }) {
   const { state } = useAppData()
   const bike = state.bikes.find((item) => item.id === order.bikeModelId)
-  const pickupStore = state.stores.find((item) => item.id === order.pickupStoreId)
-  const returnStore = state.stores.find((item) => item.id === order.returnStoreId)
+  const owner = state.users.find((item) => item.id === order.ownerId)
 
   return (
     <Link
@@ -57,9 +56,8 @@ export function OrderCard({ order }: { order: Order }) {
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink-3">
-            <Badge tone="neutral">
-              {pickupStore?.name ?? '取车门店'} → {returnStore?.name ?? '还车门店'}
-            </Badge>
+            <Badge tone="neutral">车主 {owner?.name ?? '个人车主'}</Badge>
+            <Badge tone="outline">线下自行交接</Badge>
             <Badge tone="outline">押金 {formatMoney(order.quote.depositCents)}</Badge>
           </div>
 

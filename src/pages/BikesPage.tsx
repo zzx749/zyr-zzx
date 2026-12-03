@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/ui/Toast'
 import { CATEGORY_META } from '@/data/bikes'
-import { checkAvailability } from '@/domain/availability'
+import {
+  checkAvailability,
+  isRangeWithinListing,
+} from '@/domain/availability'
 import {
   formatDateRange,
   todayString,
@@ -42,39 +44,47 @@ export function BikesPage() {
   const query = params.get('q') ?? ''
   const sort = (params.get('sort') ?? 'recommended') as SortKey
   const campusId = params.get('campusId') ?? ''
-  const pickupStore = params.get('pickupStore') ?? ''
   const start = params.get('start') ?? ''
   const end = params.get('end') ?? ''
   const availableOnly = params.get('availableOnly') === '1'
 
-  const [filterStore, setFilterStore] = useState(pickupStore)
   const [filterStart, setFilterStart] = useState(start)
   const [filterEnd, setFilterEnd] = useState(end)
   const [dateError, setDateError] = useState('')
 
   const range = validateRentalRange(start, end, now)
-  const hasDateFilter = Boolean(pickupStore && start && end && range.valid)
+  const hasDateFilter = Boolean(start && end && range.valid)
 
   const availability = useMemo(() => {
     if (!hasDateFilter) return null
 
     return Object.fromEntries(
-      state.bikes.map((bike) => [
-        bike.id,
-        checkAvailability({
-          modelId: bike.id,
-          storeId: pickupStore,
-          startDate: start,
-          endDate: end,
-          units: state.units,
-          stores: state.stores,
-          orders: state.orders,
-          seedReservations: state.seedReservations,
-          now,
-        }),
-      ]),
+      state.bikes.map((bike) => {
+        if (
+          !isRangeWithinListing(bike, start, end) ||
+          range.days < bike.minRentalDays ||
+          range.days > bike.maxRentalDays
+        ) {
+          return [
+            bike.id,
+            { available: false, freeUnitCount: 0, reason: 'OWNER_UNAVAILABLE' },
+          ]
+        }
+        return [
+          bike.id,
+          checkAvailability({
+            modelId: bike.id,
+            startDate: start,
+            endDate: end,
+            units: state.units,
+            orders: state.orders,
+            seedReservations: state.seedReservations,
+            now,
+          }),
+        ]
+      }),
     )
-  }, [hasDateFilter, now, pickupStore, start, end, state.bikes, state.orders, state.seedReservations, state.stores, state.units])
+  }, [hasDateFilter, now, start, end, range.days, state.bikes, state.orders, state.seedReservations, state.units])
 
   const bikes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -124,8 +134,8 @@ export function BikesPage() {
 
   const handleAvailabilityFilter = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!filterStore || !filterStart || !filterEnd) {
-      setDateError('请选择门店和完整的日期范围。')
+    if (!filterStart || !filterEnd) {
+      setDateError('请选择完整的日期范围。')
       return
     }
     const validation = validateRentalRange(filterStart, filterEnd, now)
@@ -135,7 +145,6 @@ export function BikesPage() {
     }
     setDateError('')
     const next = new URLSearchParams(params)
-    next.set('pickupStore', filterStore)
     next.set('start', filterStart)
     next.set('end', filterEnd)
     setParams(next, { replace: true })
@@ -158,7 +167,6 @@ export function BikesPage() {
   const buildDetailHref = (bike: BikeModel) => {
     const next = new URLSearchParams()
     if (campusId) next.set('campusId', campusId)
-    if (pickupStore) next.set('pickupStore', pickupStore)
     if (start) next.set('start', start)
     if (end) next.set('end', end)
     const suffix = next.toString()
@@ -167,7 +175,6 @@ export function BikesPage() {
 
   const resetFilters = () => {
     setParams({}, { replace: true })
-    setFilterStore('')
     setFilterStart('')
     setFilterEnd('')
     setDateError('')
@@ -184,10 +191,10 @@ export function BikesPage() {
             选一辆适合你的车
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-7 text-ink-2">
-            城市通勤、轻便折叠、长续航与复古休闲。选择日期和门店后，可查看真实库存状态。
+            城市通勤、轻便折叠、长续航与复古休闲。全部为校园个人车主发布的车辆，选择日期后可查看可租状态。
           </p>
         </div>
-        <Badge tone="brand">{bikes.length} 款可租车型</Badge>
+        <Badge tone="brand">{bikes.length} 台个人车源</Badge>
       </div>
 
       <div className="mt-6 rounded-2xl border border-line bg-white p-4 sm:p-5">
@@ -197,20 +204,8 @@ export function BikesPage() {
         </div>
         <form
           onSubmit={handleAvailabilityFilter}
-          className="mt-4 grid gap-3 lg:grid-cols-[1.1fr_1fr_1fr_auto_auto] lg:items-end"
+          className="mt-4 grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end"
         >
-          <Select
-            label="取车门店"
-            value={filterStore}
-            onChange={(event) => setFilterStore(event.target.value)}
-            options={[
-              { value: '', label: '不限门店' },
-              ...state.stores.map((store) => ({
-                value: store.id,
-                label: `${store.name} · ${store.district}`,
-              })),
-            ]}
-          />
           <Input
             label="开始日期"
             type="date"
@@ -233,12 +228,10 @@ export function BikesPage() {
             variant="ghost"
             size="md"
             onClick={() => {
-              setFilterStore('')
               setFilterStart('')
               setFilterEnd('')
               setDateError('')
               const next = new URLSearchParams(params)
-              next.delete('pickupStore')
               next.delete('start')
               next.delete('end')
               next.delete('availableOnly')
@@ -251,10 +244,7 @@ export function BikesPage() {
         {dateError ? (
           <p className="mt-2 text-xs text-danger">{dateError}</p>
         ) : hasDateFilter ? (
-          <p className="mt-2 text-xs text-ink-3">
-            {state.stores.find((store) => store.id === pickupStore)?.name} ·{' '}
-            {formatDateRange(start, end)}
-          </p>
+          <p className="mt-2 text-xs text-ink-3">{formatDateRange(start, end)} · 仅显示该时段可租车源</p>
         ) : null}
       </div>
 

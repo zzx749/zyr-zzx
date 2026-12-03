@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Edit3, Store, Undo2 } from 'lucide-react'
+import { Edit3, Tag, Undo2 } from 'lucide-react'
 import { PortalPageHeader } from '@/components/portal/PortalPageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -99,7 +99,7 @@ export function OwnerListingsPage() {
                   编辑价格
                 </Link>
                 {vehicle.listingStatus === 'UNPUBLISHED' ? (
-                  <Button size="sm" onClick={() => run('车辆已上架', () => publishVehicle(vehicle.id))} iconLeft={<Store size={14} />}>
+                  <Button size="sm" onClick={() => run('车辆已上架', () => publishVehicle(vehicle.id))} iconLeft={<Tag size={14} />}>
                     上架
                   </Button>
                 ) : vehicle.listingStatus === 'PUBLISHED' ? (

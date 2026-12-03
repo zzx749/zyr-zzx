@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Edit3, Plus, Send, Store, Undo2 } from 'lucide-react'
+import { Edit3, Plus, Send, Tag, Undo2 } from 'lucide-react'
 import { PortalPageHeader } from '@/components/portal/PortalPageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -114,7 +114,7 @@ export function OwnerVehiclesPage() {
                       <Button
                         size="sm"
                         onClick={() => run('车辆已上架', () => publishVehicle(vehicle.id))}
-                        iconLeft={<Store size={14} />}
+                        iconLeft={<Tag size={14} />}
                       >
                         上架
                       </Button>

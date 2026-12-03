@@ -12,8 +12,11 @@ import type { OrderStatus } from '@/domain/types'
 import { Badge } from '@/components/ui/Badge'
 
 const icons: Record<OrderStatus, typeof Clock3> = {
+  PENDING_OWNER_ACCEPTANCE: Clock3,
   PENDING_PAYMENT: CreditCard,
   PENDING_CONFIRMATION: Clock3,
+  REJECTED: XCircle,
+  PAYMENT_EXPIRED: XCircle,
   AWAITING_PICKUP: CalendarCheck2,
   IN_USE: Bike,
   RETURN_REQUESTED: RotateCcw,

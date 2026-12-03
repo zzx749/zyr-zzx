@@ -11,7 +11,17 @@ export function AdminFinancePage() {
   const { toast } = useToast()
   const completed = state.orders.filter((order) => order.status === 'COMPLETED')
   const transaction = completed.reduce((sum, order) => sum + order.quote.amountDueCents, 0)
-  const commission = Math.round(transaction * state.platformRules.commissionRate)
+  const commission = completed.reduce(
+    (sum, order) =>
+      sum +
+      (order.commissionCents ??
+        Math.round(
+          order.quote.amountDueCents *
+            (state.campuses.find((campus) => campus.id === order.campusId)
+              ?.commissionRate ?? state.platformRules.commissionRate),
+        )),
+    0,
+  )
   const pendingSettlement = state.settlements
     .filter((item) => item.status === 'PENDING')
     .reduce((sum, item) => sum + item.amountCents, 0)
@@ -28,7 +38,10 @@ export function AdminFinancePage() {
     })
   }
 
-  const handleWithdrawal = (id: string, status: 'APPROVED' | 'REJECTED') => {
+  const handleWithdrawal = (
+    id: string,
+    status: 'APPROVED' | 'REJECTED' | 'PAID',
+  ) => {
     const result = reviewWithdrawal(id, status)
     toast({
       title: result.ok ? '提现状态已更新' : '操作失败',
@@ -104,9 +117,16 @@ export function AdminFinancePage() {
                         <Button size="sm" onClick={() => handleWithdrawal(item.id, 'APPROVED')}>通过</Button>
                         <Button size="sm" variant="danger" onClick={() => handleWithdrawal(item.id, 'REJECTED')}>拒绝</Button>
                       </div>
+                    ) : item.status === 'APPROVED' ? (
+                      <div className="mt-1 flex items-center justify-end gap-2">
+                        <Badge tone="warning">已批准</Badge>
+                        <Button size="sm" onClick={() => handleWithdrawal(item.id, 'PAID')}>
+                          标记打款
+                        </Button>
+                      </div>
                     ) : (
-                      <Badge tone={item.status === 'PAID' ? 'success' : item.status === 'REJECTED' ? 'danger' : 'warning'}>
-                        {item.status}
+                      <Badge tone={item.status === 'PAID' ? 'success' : 'danger'}>
+                        {item.status === 'PAID' ? '已打款' : '已拒绝'}
                       </Badge>
                     )}
                   </div>
@@ -116,6 +136,71 @@ export function AdminFinancePage() {
           </div>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-ink">佣金流水</h2>
+          <Badge tone="outline">{completed.length} 笔已完成订单</Badge>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-xs">
+            <thead className="text-ink-3">
+              <tr>
+                <th className="pb-2 font-medium">订单</th>
+                <th className="pb-2 font-medium">校园</th>
+                <th className="pb-2 font-medium">完成日期</th>
+                <th className="pb-2 text-right font-medium">交易金额</th>
+                <th className="pb-2 text-right font-medium">平台佣金</th>
+                <th className="pb-2 text-right font-medium">车主应收</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {[...completed]
+                .sort(
+                  (a, b) =>
+                    new Date(b.updatedAt).getTime() -
+                    new Date(a.updatedAt).getTime(),
+                )
+                .map((order) => {
+                  const campus = state.campuses.find(
+                    (item) => item.id === order.campusId,
+                  )
+                  const orderCommission =
+                    order.commissionCents ??
+                    Math.round(
+                      order.quote.amountDueCents *
+                        (campus?.commissionRate ??
+                          state.platformRules.commissionRate),
+                    )
+                  const ownerNet =
+                    order.ownerReceivableCents ??
+                    order.quote.amountDueCents - orderCommission
+                  return (
+                    <tr key={order.id}>
+                      <td className="num py-2.5 text-ink">{order.orderNo}</td>
+                      <td className="py-2.5 text-ink-2">{campus?.name ?? '—'}</td>
+                      <td className="num py-2.5 text-ink-2">
+                        {order.updatedAt.slice(0, 10)}
+                      </td>
+                      <td className="num py-2.5 text-right text-ink">
+                        {formatMoney(order.quote.amountDueCents)}
+                      </td>
+                      <td className="num py-2.5 text-right text-brand-700">
+                        {formatMoney(orderCommission)}
+                      </td>
+                      <td className="num py-2.5 text-right text-ink">
+                        {formatMoney(ownerNet)}
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+          {completed.length === 0 ? (
+            <p className="py-6 text-center text-xs text-ink-3">暂无佣金流水</p>
+          ) : null}
+        </div>
+      </section>
 
       <div className="rounded-2xl border border-line bg-white p-5">
         <h2 className="text-sm font-semibold text-ink">财务规则</h2>

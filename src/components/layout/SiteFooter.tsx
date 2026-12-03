@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Container } from '@/components/ui/Container'
 import { Logo } from '@/components/ui/Logo'
+import { useAppData } from '@/features/appData/AppDataContext'
 
 const footerGroups = [
   {
@@ -30,15 +31,18 @@ const footerGroups = [
 ]
 
 export function SiteFooter() {
+  const { currentUser } = useAppData()
+
   return (
     <footer className="mt-20 bg-ink text-white">
       <Container className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(3,1fr)] lg:py-16">
         <div>
           <div className="[&_span]:text-white">
-            <Logo />
+            <Logo to={currentUser ? '/app' : '/'} />
           </div>
           <p className="mt-5 max-w-xs text-sm leading-7 text-white/60">
-            城市电动自行车租赁，日租、周租、月租灵活选择。线上预约，校园取还，价格透明。
+            校园 C2C 电动车租赁交易平台。连接个人车主与租客，线上预约，线下自行交接，
+            平台提供身份核验、订单记录与交易保障。
           </p>
           <p className="mt-6 text-xs text-white/40">
             本地前端演示项目 · 模拟支付 · 不含真实资金交易

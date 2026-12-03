@@ -17,9 +17,18 @@ export function AdminRulesPage() {
   }
 
   const handleSave = () => {
+    const rate = Number(rules.commissionRate)
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1) {
+      toast({
+        title: '佣金比例无效',
+        description: '请填写 0 到 1 之间的比例，例如 0.1 表示 10%。',
+        tone: 'error',
+      })
+      return
+    }
     const result = updatePlatformRules({
       ...rules,
-      commissionRate: Number(rules.commissionRate),
+      commissionRate: rate,
     })
     toast({
       title: result.ok ? '平台规则已保存' : '保存失败',

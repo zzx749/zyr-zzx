@@ -66,8 +66,10 @@ export function PaymentResultPage() {
           </h1>
           <p className="mt-3 max-w-md text-sm leading-7 text-ink-2">
             {failed
-              ? '订单仍保留为待支付状态，你可以在 15 分钟支付时限内重新尝试，或取消订单。'
-              : '模拟支付已完成。订单正在等待门店确认，确认后即可按预约时间到店取车。'}
+              ? '订单仍保留为待支付状态，你可以在支付截止前重新尝试，或取消订单。'
+              : order.schemaVersion === 2
+                ? '模拟支付已完成。订单已进入待取车状态，请与车主约定线下取车时间和地点。'
+                : '模拟支付已完成。订单已进入待车主确认流程。'}
           </p>
 
           <div className="mt-7 w-full rounded-2xl bg-warm-50 p-5 text-left">
@@ -77,7 +79,11 @@ export function PaymentResultPage() {
                 <p className="num mt-1 text-sm font-medium text-ink">{order.orderNo}</p>
               </div>
               <Badge tone={failed ? 'warning' : 'brand'}>
-                {failed ? '待支付' : '待确认'}
+                {failed
+                  ? '待支付'
+                  : order.schemaVersion === 2
+                    ? '待取车'
+                    : '待确认'}
               </Badge>
             </div>
             <div className="mt-4 flex gap-3 border-t border-line pt-4">
@@ -138,7 +144,7 @@ export function PaymentResultPage() {
             )}
           </div>
 
-          <Link to="/" className="mt-6 text-xs text-ink-3 hover:text-brand-700">
+          <Link to="/app" className="mt-6 text-xs text-ink-3 hover:text-brand-700">
             返回首页
           </Link>
         </div>

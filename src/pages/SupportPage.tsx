@@ -126,8 +126,8 @@ export function SupportPage() {
             </Badge>
             <h2 className="mt-4 text-2xl font-semibold">还有问题？直接联系我们。</h2>
             <p className="mt-3 max-w-xl text-sm leading-7 text-white/65">
-              演示项目不提供真实在线客服。正式产品中，客服会根据订单号协助处理取还车、
-              续租与退款问题。
+              演示项目不提供真实在线客服。正式产品中，客服会根据订单号协助处理线下交接、
+              续租、投诉与退款问题。
             </p>
             <div className="mt-6 flex flex-wrap gap-4 text-sm">
               <a
@@ -153,7 +153,7 @@ export function SupportPage() {
           <div className="rounded-2xl bg-white/8 p-5">
             <p className="text-sm font-medium">订单问题更快处理</p>
             <p className="mt-2 text-xs leading-6 text-white/60">
-              联系时请准备订单号、注册手机号和取车门店。订单中心可以查看完整状态与时间线。
+              联系时请准备订单号、注册手机号和订单交接记录。订单中心可以查看完整状态与时间线。
             </p>
             <ButtonLink to="/account/orders" variant="secondary" size="sm" className="mt-4">
               查看我的订单

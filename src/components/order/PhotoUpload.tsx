@@ -63,7 +63,7 @@ export function PhotoUpload({
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-ink">{label}</span>
-        <span className="text-[11px] text-ink-3">
+        <span className="text-xs text-ink-3">
           {value.length}/{max}
         </span>
       </div>
@@ -94,7 +94,7 @@ export function PhotoUpload({
             className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-white text-ink-3 transition hover:border-brand-300 hover:text-brand-700"
           >
             <ImagePlus size={18} />
-            <span className="text-[11px]">添加照片</span>
+            <span className="text-xs">添加照片</span>
           </label>
         ) : null}
       </div>
@@ -112,7 +112,7 @@ export function PhotoUpload({
       {error ? (
         <p className="text-xs text-danger">{error}</p>
       ) : hint ? (
-        <p className="text-[11px] leading-5 text-ink-3">{hint}</p>
+        <p className="text-xs leading-5 text-ink-3">{hint}</p>
       ) : null}
     </div>
   )

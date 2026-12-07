@@ -1,0 +1,125 @@
+{
+  "about": "GreenRide demo media. Every image is a licensed stand-in, not an owner's own vehicle. Replace with owner uploads before production.",
+  "items": [
+    {
+      "id": "bell-parking",
+      "file": "/media/brand/hero-bell.webp",
+      "kind": "STOCK",
+      "title": "停放的自行车与车铃细节",
+      "source": "https://commons.wikimedia.org/wiki/File:Detail_of_a_bicycle_handlebar_and_pink_bell_amidst_hundreds_of_parked_bicycles,_Central_Station,_Amsterdam,_Netherlands_julesvernex2.jpg",
+      "author": "Jules Verne Times Two",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "rear-seat",
+      "file": "/media/brand/rear-seat.webp",
+      "kind": "STOCK",
+      "title": "城市自行车后座与靠背",
+      "source": "https://commons.wikimedia.org/wiki/File:Children%27s_bicycle_seat,_Bologna.jpg",
+      "author": "MenkinAlRire",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "navy-wheel",
+      "file": "/media/brand/navy-wheel.webp",
+      "kind": "STOCK",
+      "title": "深蓝色城市自行车前轮",
+      "source": "https://commons.wikimedia.org/wiki/File:Navy_bicycle_with_wheel_(Unsplash).jpg",
+      "author": "freestocks.org",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "saddle",
+      "file": "/media/bikes/bike-s1/saddle.webp",
+      "kind": "STOCK",
+      "title": "车座与后轮细节",
+      "source": "https://commons.wikimedia.org/wiki/File:Macro_black_bike_rack_(Unsplash).jpg",
+      "author": "Alejandro Lopez",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "yellow-hub",
+      "file": "/media/bikes/bike-s2/yellow-hub.webp",
+      "kind": "STOCK",
+      "title": "黄色自行车后轮与链条",
+      "source": "https://commons.wikimedia.org/wiki/File:Close_up_yellow_bike_(Unsplash).jpg",
+      "author": "Chris Becker",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "cassette",
+      "file": "/media/bikes/bike-x1/cassette.webp",
+      "kind": "STOCK",
+      "title": "红色车架上的飞轮与链条",
+      "source": "https://commons.wikimedia.org/wiki/File:Wheel_and_gears_of_bicycle_(Unsplash).jpg",
+      "author": "Wayne Bishop",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "chain",
+      "file": "/media/bikes/bike-x3/chain.webp",
+      "kind": "STOCK",
+      "title": "链条与飞轮特写",
+      "source": "https://commons.wikimedia.org/wiki/File:Close_up_seven_speed_gear.jpg",
+      "author": "NonNerd",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "basket",
+      "file": "/media/bikes/bike-v1/basket.webp",
+      "kind": "STOCK",
+      "title": "车筐与车把",
+      "source": "https://commons.wikimedia.org/wiki/File:Bicycle_Basket_Pots_Plants_(Unsplash).jpg",
+      "author": "Scott Webb",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "pyongyang-ebike",
+      "file": "/media/bikes/bike-c1/pyongyang.webp",
+      "kind": "STOCK",
+      "title": "黑色城市电动车",
+      "source": "https://commons.wikimedia.org/wiki/File:Electric_bicycle_in_Pyongyang.jpg",
+      "author": "Jan Engelhardt",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    },
+    {
+      "id": "derailleur",
+      "file": "/media/bikes/detail/derailleur.webp",
+      "kind": "STOCK",
+      "title": "后拨与飞轮细节",
+      "source": "https://commons.wikimedia.org/wiki/File:Bicycles_on_the_campus_of_Harvard_University.JPG",
+      "author": "Vegasjon",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "downloadedAt": "2026-12-07",
+      "note": "示例图片，非车主实拍。"
+    }
+  ]
+}

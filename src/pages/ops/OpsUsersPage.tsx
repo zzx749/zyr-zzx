@@ -69,7 +69,7 @@ export function OpsUsersPage() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="hidden grid-cols-[1.2fr_1fr_1fr_0.8fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-[11px] font-medium text-ink-3 lg:grid">
+        <div className="hidden grid-cols-[1.2fr_1fr_1fr_0.8fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-xs font-medium text-ink-3 lg:grid">
           <span>用户</span>
           <span>学生认证</span>
           <span>车主认证</span>
@@ -99,7 +99,7 @@ export function OpsUsersPage() {
               onReview={() => setTarget({ userId: user.id, type: 'owner', name: user.name })}
             />
             <div className="text-left lg:text-right">
-              <p className="text-[11px] text-ink-3">
+              <p className="text-xs text-ink-3">
                 注册 {new Date(user.createdAt).toLocaleDateString('zh-CN')}
               </p>
             </div>

@@ -40,10 +40,10 @@ export function Price({
         className,
       )}
     >
-      <span className="mr-0.5 text-[0.62em] font-medium">{parts.symbol}</span>
+      <span className="mr-0.5 text-[0.72em] font-medium">{parts.symbol}</span>
       {parts.integer}
       {parts.decimal ? (
-        <span className="text-[0.62em] font-medium">{parts.decimal}</span>
+        <span className="text-[0.72em] font-medium">{parts.decimal}</span>
       ) : null}
       {suffix ? (
         <span className="ml-1 text-xs font-normal text-ink-3">{suffix}</span>

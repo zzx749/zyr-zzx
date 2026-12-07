@@ -123,8 +123,8 @@ export function OwnerVerificationPage() {
         </section>
 
         <section className="rounded-2xl bg-brand-800 p-6 text-white">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">
-            Owner rules
+          <p className="text-xs font-medium text-white/50">
+            车主规则
           </p>
           <h2 className="mt-3 text-2xl font-semibold">发布车辆前，你需要知道</h2>
           <ul className="mt-5 space-y-3 text-sm leading-7 text-white/65">

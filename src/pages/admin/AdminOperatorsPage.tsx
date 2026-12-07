@@ -64,7 +64,7 @@ export function AdminOperatorsPage() {
       />
 
       <div className="overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="hidden grid-cols-[1.1fr_1fr_1.4fr_0.6fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-[11px] font-medium text-ink-3 lg:grid">
+        <div className="hidden grid-cols-[1.1fr_1fr_1.4fr_0.6fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-xs font-medium text-ink-3 lg:grid">
           <span>人员</span>
           <span>校园</span>
           <span>权限</span>

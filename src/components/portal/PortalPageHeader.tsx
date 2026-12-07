@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 export function PortalPageHeader({
   eyebrow,
@@ -11,13 +12,18 @@ export function PortalPageHeader({
   description?: string
   actions?: ReactNode
 }) {
+  usePageMeta({
+    title: `${title}｜绿行 GreenRide`,
+    description: description ?? '绿行校园租赁平台管理工作台。',
+  })
+  const visibleEyebrow =
+    eyebrow && !/^[\x20-\x7e]+$/.test(eyebrow.trim()) ? eyebrow : undefined
+
   return (
     <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        {eyebrow ? (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700">
-            {eyebrow}
-          </p>
+        {visibleEyebrow ? (
+          <p className="text-sm font-medium text-brand-700">{visibleEyebrow}</p>
         ) : null}
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
         {description ? (
@@ -39,10 +45,10 @@ export function StatCard({
   hint?: string
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-5">
+    <div className="rounded-card border border-line bg-white p-5">
       <p className="text-xs text-ink-3">{label}</p>
-      <p className="num mt-2 text-2xl font-semibold text-ink">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] text-ink-3">{hint}</p> : null}
+      <p className="num mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-ink-3">{hint}</p> : null}
     </div>
   )
 }

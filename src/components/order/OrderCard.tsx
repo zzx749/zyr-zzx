@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { Badge } from '@/components/ui/Badge'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatDateRange } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import type { Order } from '@/domain/types'
@@ -19,7 +20,7 @@ export function OrderCard({ order }: { order: Order }) {
     >
       <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">
+          <p className="text-xs font-medium text-ink-3">
             {order.orderNo}
           </p>
           <p className="mt-1 text-xs text-ink-3">
@@ -30,13 +31,8 @@ export function OrderCard({ order }: { order: Order }) {
       </div>
 
       <div className="flex gap-4 p-5">
-        <div className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-          <img
-            src={bike?.coverImage ?? '/images/bike-placeholder.svg'}
-            alt={bike?.name ?? '车型'}
-            className="h-full w-full object-contain"
-            loading="lazy"
-          />
+        <div className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+          <BikeThumb bike={bike} />
         </div>
 
         <div className="min-w-0 flex-1">

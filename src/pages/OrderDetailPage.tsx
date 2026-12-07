@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import {
   addDaysToDateString,
   formatDateRange,
@@ -310,12 +311,8 @@ export function OrderDetailPage() {
         </div>
 
         <div className="mt-5 flex gap-4 rounded-xl bg-warm-50 p-4">
-          <div className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-            <img
-              src={bike?.coverImage ?? '/images/bike-placeholder.svg'}
-              alt={bike?.name ?? '车型'}
-              className="h-full w-full object-contain"
-            />
+          <div className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+            <BikeThumb bike={bike} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -513,7 +510,7 @@ export function OrderDetailPage() {
                   <p className="mt-2 text-sm leading-7 text-ink-2">
                     {order.review.content || '未填写文字评价。'}
                   </p>
-                  <p className="mt-2 text-[11px] text-ink-3">
+                  <p className="mt-2 text-xs text-ink-3">
                     {formatDateTime(order.review.createdAt)}
                   </p>
                 </div>
@@ -673,7 +670,7 @@ export function OrderDetailPage() {
             {order.schemaVersion === 2 &&
             order.status === 'PENDING_PAYMENT' &&
             order.paymentDeadline ? (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-warning">
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-warning">
                 支付截止：
                 {formatShanghaiDateTime(order.paymentDeadline)}
               </p>
@@ -863,7 +860,7 @@ export function OrderDetailPage() {
                 </dd>
               </div>
             </dl>
-            <p className="mt-4 text-[11px] leading-5 text-ink-3">
+            <p className="mt-4 text-xs leading-5 text-ink-3">
               演示环境不涉及真实资金。押金在还车或取消后模拟退还。
             </p>
           </section>
@@ -1160,7 +1157,7 @@ function HandoverRecord({
           {record.confirmedBy === 'OWNER' ? '车主确认' : '租客确认'}
         </Badge>
       </div>
-      <p className="mt-1 text-[11px] text-ink-3">
+      <p className="mt-1 text-xs text-ink-3">
         {formatDateTime(record.confirmedAt)}
       </p>
       {record.note ? (
@@ -1185,7 +1182,7 @@ function HandoverRecord({
           ))}
         </div>
       ) : (
-        <p className="mt-2 text-[11px] text-ink-3">未上传交接照片</p>
+        <p className="mt-2 text-xs text-ink-3">未上传交接照片</p>
       )}
     </div>
   )

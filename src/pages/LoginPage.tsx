@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
 import { DEMO_PASSWORD, DEMO_PHONE } from '@/data/seed'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 function safeRedirect(value: string | null): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return '/app'
@@ -18,6 +19,10 @@ export function LoginPage() {
   const { currentUser, login } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+  usePageMeta({
+    title: '登录｜绿行 GreenRide',
+    description: '登录绿行，查看校园车源、订单与身份认证。',
+  })
   const [params] = useSearchParams()
   const redirect = safeRedirect(params.get('redirect'))
 
@@ -75,7 +80,7 @@ export function LoginPage() {
             <h1 className="mt-6 text-4xl font-semibold leading-tight">
               登录后，
               <br />
-              继续你的城市路线。
+              继续你的校园出行。
             </h1>
             <p className="mt-4 text-sm leading-7 text-white/60">
               查看订单、管理当前租赁、完成身份认证，并把喜欢的车型加入收藏。
@@ -100,8 +105,8 @@ export function LoginPage() {
         </div>
 
         <div className="p-6 sm:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Welcome back
+          <p className="text-sm font-medium text-brand-700">
+            欢迎回来
           </p>
           <h2 className="mt-2 text-2xl font-semibold text-ink">登录绿行</h2>
           <p className="mt-2 text-sm text-ink-2">

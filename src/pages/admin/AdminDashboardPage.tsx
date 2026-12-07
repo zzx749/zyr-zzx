@@ -133,7 +133,7 @@ export function AdminDashboardPage() {
             </ButtonLink>
           </div>
           <div className="rounded-2xl bg-brand-800 p-5 text-white">
-            <p className="text-xs uppercase tracking-[0.16em] text-white/50">Global scope</p>
+            <p className="text-xs text-white/50">平台范围</p>
             <p className="mt-2 text-sm leading-7 text-white/70">
               管理员拥有全平台权限；运营人员只能访问被授权校园；财务权限独立配置。
             </p>

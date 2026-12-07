@@ -116,7 +116,7 @@ export function OpsDashboardPage() {
           </div>
 
           <div className="rounded-2xl bg-brand-800 p-5 text-white">
-            <p className="text-xs uppercase tracking-[0.16em] text-white/50">Operations scope</p>
+            <p className="text-xs text-white/50">运营范围</p>
             <p className="mt-2 text-sm leading-7 text-white/70">
               当前账号只能处理 {campus?.name ?? '全平台'} 的用户、车辆、订单与投诉。
               财务权限由平台管理员单独分配。

@@ -26,7 +26,7 @@ export function OpsLogsPage() {
             </div>
             <div className="text-left sm:text-right">
               <p className="text-xs text-ink-2">{log.actorName}</p>
-              <p className="mt-0.5 text-[11px] text-ink-3">{formatDateTime(log.createdAt)}</p>
+              <p className="mt-0.5 text-xs text-ink-3">{formatDateTime(log.createdAt)}</p>
             </div>
           </div>
         ))}

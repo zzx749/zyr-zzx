@@ -63,7 +63,7 @@ export function AdminReviewsPage() {
                 <p className="mt-3 text-sm leading-7 text-ink-2">
                   {order.review?.content || '未填写文字评价。'}
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-ink-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink-3">
                   <span className="num">{order.orderNo}</span>
                   <span>
                     {order.review ? formatDateTime(order.review.createdAt) : ''}

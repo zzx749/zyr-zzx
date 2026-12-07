@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDateTime } from '@/domain/dates'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 const typeLabel = {
   ORDER: '订单',
@@ -18,6 +19,7 @@ const typeLabel = {
 }
 
 export function MessagesPage({ embedded = false }: { embedded?: boolean }) {
+  usePageMeta({"title":"消息中心｜绿行 GreenRide","description":"查看订单、认证、交接与平台公告。"})
   const { state, currentUser, markMessageRead } = useAppData()
   if (!currentUser) return null
   const messages = state.messages
@@ -29,8 +31,8 @@ export function MessagesPage({ embedded = false }: { embedded?: boolean }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Messages
+          <p className="text-sm font-medium text-brand-700">
+            消息通知
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-ink">消息中心</h1>
           <p className="mt-1 text-xs text-ink-3">订单、支付、取还车、退款与平台通知。</p>
@@ -57,7 +59,7 @@ export function MessagesPage({ embedded = false }: { embedded?: boolean }) {
                   </div>
                   <h2 className="mt-2 text-sm font-semibold text-ink">{message.title}</h2>
                   <p className="mt-1 text-xs leading-6 text-ink-2">{message.content}</p>
-                  <p className="mt-2 text-[11px] text-ink-3">{formatDateTime(message.createdAt)}</p>
+                  <p className="mt-2 text-xs text-ink-3">{formatDateTime(message.createdAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {!message.read ? (

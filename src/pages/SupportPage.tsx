@@ -15,6 +15,8 @@ import { ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 import { faqs } from '@/data/faqs'
+import { MEDIA_CREDITS } from '@/data/mediaCredits'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { cn } from '@/lib/cn'
 
 const categories = ['全部', '预订', '取还车', '费用', '订单'] as const
@@ -42,6 +44,10 @@ const quickLinks = [
 ]
 
 export function SupportPage() {
+  usePageMeta({
+    title: '帮助中心｜绿行 GreenRide',
+    description: '租期、取还车、费用与订单的常见问题。',
+  })
   const [category, setCategory] = useState<Category>('全部')
 
   const filteredFaqs =
@@ -52,8 +58,8 @@ export function SupportPage() {
   return (
     <Container className="py-10 sm:py-14">
       <div className="border-b border-line pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-          Help center
+        <p className="text-sm font-medium text-brand-700">
+          服务支持
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           帮助中心
@@ -97,7 +103,7 @@ export function SupportPage() {
               type="button"
               onClick={() => setCategory(item)}
               className={cn(
-                'rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
+                'inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
                 category === item
                   ? 'border-brand-600 bg-brand-600 text-white'
                   : 'border-line bg-white text-ink-2 hover:border-brand-200',
@@ -160,6 +166,32 @@ export function SupportPage() {
             </ButtonLink>
           </div>
         </div>
+      </section>
+
+      <section id="credits" className="mt-12 scroll-mt-24 border-t border-line pt-8">
+        <h2 className="text-xl font-semibold text-ink">示例图片授权</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">
+          以下图片均为授权示例素材，用于演示页面；不代表车主实拍或实际运营校园。
+          完整记录同时保存在 <code className="text-xs">public/media/licenses.json</code>。
+        </p>
+        <ul className="mt-4 grid gap-3 text-sm text-ink-2 sm:grid-cols-2">
+          {MEDIA_CREDITS.map((credit) => (
+            <li key={credit.id} className="rounded-card border border-line bg-white p-4">
+              <p className="font-medium text-ink">{credit.title}</p>
+              <p className="mt-1 text-xs text-ink-3">
+                {credit.author} ·{' '}
+                <a
+                  href={credit.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-brand-700 underline underline-offset-2"
+                >
+                  {credit.license}
+                </a>
+              </p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <p className="mt-8 text-xs text-ink-3">

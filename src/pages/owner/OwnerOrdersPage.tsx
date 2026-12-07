@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Tabs } from '@/components/ui/Tabs'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatDateRange } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import { ORDER_STATUS_META } from '@/domain/orderState'
@@ -110,8 +111,8 @@ export function OwnerOrdersPage() {
               <article key={order.id} className="rounded-2xl border border-line bg-white p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex gap-4">
-                    <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-                      <img src={bike?.coverImage ?? '/images/bike-placeholder.svg'} alt={bike?.name ?? '车辆'} className="h-full w-full object-contain" />
+                    <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+                      <BikeThumb bike={bike} />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -129,13 +130,13 @@ export function OwnerOrdersPage() {
                       {order.status === 'PENDING_PAYMENT' &&
                       order.schemaVersion === 2 &&
                       order.paymentDeadline ? (
-                        <p className="mt-1 text-[11px] text-warning">
+                        <p className="mt-1 text-xs text-warning">
                           支付截止：
                           {formatShanghaiDateTime(order.paymentDeadline)}
                         </p>
                       ) : null}
                       {pendingExtension ? (
-                        <p className="mt-1 text-[11px] text-warning">
+                        <p className="mt-1 text-xs text-warning">
                           续租申请：
                           {pendingExtension.oldEndAt
                             ? formatShanghaiDateTime(pendingExtension.oldEndAt)

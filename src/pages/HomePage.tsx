@@ -214,13 +214,13 @@ export function HomePage() {
                 <p className="mt-2 text-xs leading-5 text-ink-2">
                   {heroOwner?.name ?? '校园车主'} · {heroCampus?.shortName ?? '本校'}
                 </p>
-                <p className="mt-1 text-[11px] leading-5 text-ink-3">
+                <p className="mt-1 text-xs leading-5 text-ink-3">
                   线下自行约定取还车
                 </p>
               </div>
 
               <div className="rounded-[2rem] border border-line bg-white p-3 shadow-card">
-                <div className="flex aspect-[4/3] items-center justify-center rounded-[1.5rem] bg-[#e9ede7] p-6">
+                <div className="flex aspect-[4/3] items-center justify-center rounded-[1.5rem] bg-media p-6">
                   <img
                     src={heroBike.coverImage}
                     alt={`${heroBike.name} 示意图`}

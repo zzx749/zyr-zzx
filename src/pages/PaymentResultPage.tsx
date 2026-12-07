@@ -5,11 +5,14 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatDateRange } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 export function PaymentResultPage() {
+  usePageMeta({"title":"支付结果｜绿行 GreenRide","description":"查看模拟支付结果与订单状态。"})
   const { orderId } = useParams()
   const [params] = useSearchParams()
   const { state, getOrder, cancelOrder } = useAppData()
@@ -58,8 +61,8 @@ export function PaymentResultPage() {
           >
             {failed ? <XCircle size={30} /> : <CheckCircle2 size={30} />}
           </span>
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-3">
-            {failed ? 'Payment failed' : 'Payment complete'}
+          <p className="mt-5 text-sm font-medium text-ink-3">
+            {failed ? '支付未完成' : '支付完成'}
           </p>
           <h1 className="mt-2 text-2xl font-semibold text-ink sm:text-3xl">
             {failed ? '支付未完成' : '支付成功'}
@@ -88,11 +91,7 @@ export function PaymentResultPage() {
             </div>
             <div className="mt-4 flex gap-3 border-t border-line pt-4">
               <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-white p-1">
-                <img
-                  src={bike?.coverImage ?? '/images/bike-placeholder.svg'}
-                  alt={bike?.name ?? '车型'}
-                  className="h-full w-full object-contain"
-                />
+                <BikeThumb bike={bike} />
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium text-ink">{bike?.name}</p>

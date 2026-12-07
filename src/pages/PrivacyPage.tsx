@@ -1,4 +1,5 @@
 import { Container } from '@/components/ui/Container'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 const sections = [
   {
@@ -32,11 +33,12 @@ const sections = [
 ]
 
 export function PrivacyPage() {
+  usePageMeta({"title":"隐私政策｜绿行 GreenRide","description":"绿行如何处理与保护你的个人信息。"})
   return (
     <Container className="py-10 sm:py-14">
       <div className="max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-          Privacy
+        <p className="text-sm font-medium text-brand-700">
+          隐私政策
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           隐私政策

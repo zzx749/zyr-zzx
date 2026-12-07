@@ -21,6 +21,7 @@ import { ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { Price } from '@/components/ui/Price'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatDateRange, formatDateTime } from '@/domain/dates'
 import type { BikeModel, Order, OrderStatus } from '@/domain/types'
 import { useAppData } from '@/features/appData/AppDataContext'
@@ -234,7 +235,7 @@ export function SystemHomePage() {
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-warm-50 px-3.5 py-3">
-                  <p className="text-[11px] text-ink-3">学生认证</p>
+                  <p className="text-xs text-ink-3">学生认证</p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-ink">
                     <BadgeCheck
                       size={13}
@@ -254,7 +255,7 @@ export function SystemHomePage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-warm-50 px-3.5 py-3">
-                  <p className="text-[11px] text-ink-3">车主认证</p>
+                  <p className="text-xs text-ink-3">车主认证</p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-ink">
                     <BadgeCheck
                       size={13}
@@ -396,11 +397,7 @@ export function SystemHomePage() {
                       >
                         <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-warm-50">
                           {bike ? (
-                            <img
-                              src={bike.coverImage}
-                              alt=""
-                              className="h-full w-full object-cover"
-                            />
+                            <BikeThumb bike={bike} />
                           ) : (
                             <Bike size={20} className="text-ink-3" />
                           )}
@@ -423,7 +420,7 @@ export function SystemHomePage() {
                             tone="brand"
                             className="text-sm"
                           />
-                          <p className="mt-0.5 text-[11px] text-ink-3">
+                          <p className="mt-0.5 text-xs text-ink-3">
                             {order.orderNo}
                           </p>
                         </div>
@@ -485,7 +482,7 @@ export function SystemHomePage() {
                       to={String(to)}
                       className="rounded-xl bg-warm-50 px-3 py-3 text-center transition hover:bg-brand-50"
                     >
-                      <dt className="text-[11px] text-ink-3">{label}</dt>
+                      <dt className="text-xs text-ink-3">{label}</dt>
                       <dd className="num mt-1 text-xl font-semibold text-ink">
                         {value}
                       </dd>
@@ -551,7 +548,7 @@ export function SystemHomePage() {
                       <p className="text-xs font-medium text-ink">
                         {announcement.title}
                       </p>
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-ink-3">
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-3">
                         {announcement.content}
                       </p>
                     </li>

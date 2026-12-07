@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatMoney } from '@/domain/money'
 import type { BikeModel } from '@/domain/types'
 import { useAppData } from '@/features/appData/AppDataContext'
@@ -70,8 +71,8 @@ export function OwnerVehiclesPage() {
               <article key={vehicle.id} className="rounded-2xl border border-line bg-white p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex gap-4">
-                    <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-                      <img src={vehicle.coverImage} alt={vehicle.name} className="h-full w-full object-contain" />
+                    <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+                      <BikeThumb bike={vehicle} />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">

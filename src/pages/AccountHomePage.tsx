@@ -137,7 +137,7 @@ export function AccountHomePage() {
         ) : (
           <EmptyState
             title="还没有订单"
-            description="选一辆车，开始你的第一段城市骑行。"
+            description="选一辆车，开始你的第一段校园出行。"
             action={
               <ButtonLink to="/bikes" size="sm">
                 去选车

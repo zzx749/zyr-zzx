@@ -23,7 +23,7 @@ const variantStyles: Record<ButtonVariant, string> = {
 }
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'h-9 gap-1.5 px-3.5 text-sm',
+  sm: 'h-11 gap-1.5 px-3.5 text-sm',
   md: 'h-11 gap-2 px-5 text-sm',
   lg: 'h-13 gap-2.5 px-6 text-base',
 }
@@ -34,7 +34,7 @@ export function buttonStyles({
   fullWidth = false,
 }: ButtonStyleOptions = {}): string {
   return cn(
-    'inline-flex select-none items-center justify-center rounded-control font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45',
+    'inline-flex select-none items-center justify-center rounded-control font-medium transition-colors duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45',
     variantStyles[variant],
     sizeStyles[size],
     fullWidth && 'w-full',

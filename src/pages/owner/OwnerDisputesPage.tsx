@@ -46,7 +46,7 @@ export function OwnerDisputesPage() {
                   <p className="mt-1 text-xs leading-5 text-ink-2">
                     {order.review?.content || '未填写文字评价。'}
                   </p>
-                  <p className="mt-1 text-[11px] text-ink-3">
+                  <p className="mt-1 text-xs text-ink-3">
                     {order.review ? formatDateTime(order.review.createdAt) : ''} ·{' '}
                     {order.orderNo}
                   </p>
@@ -67,7 +67,7 @@ export function OwnerDisputesPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-ink">{complaint.subject}</h2>
                   <p className="mt-1 text-xs leading-6 text-ink-2">{complaint.description}</p>
-                  <p className="mt-2 text-[11px] text-ink-3">
+                  <p className="mt-2 text-xs text-ink-3">
                     {formatDateTime(complaint.createdAt)} · 订单 {complaint.orderId}
                   </p>
                   {complaint.evidence.length > 0 ? (

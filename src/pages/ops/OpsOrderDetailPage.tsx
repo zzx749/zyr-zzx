@@ -96,7 +96,7 @@ export function OpsOrderDetailPage() {
                     </p>
                     {record ? (
                       <>
-                        <p className="mt-1 text-[11px] text-ink-3">
+                        <p className="mt-1 text-xs text-ink-3">
                           {formatDateTime(record.confirmedAt)} ·{' '}
                           {record.confirmedBy === 'OWNER' ? '车主确认' : '租客确认'}
                         </p>
@@ -122,11 +122,11 @@ export function OpsOrderDetailPage() {
                             ))}
                           </div>
                         ) : (
-                          <p className="mt-2 text-[11px] text-ink-3">未上传照片</p>
+                          <p className="mt-2 text-xs text-ink-3">未上传照片</p>
                         )}
                       </>
                     ) : (
-                      <p className="mt-2 text-[11px] text-ink-3">尚未确认</p>
+                      <p className="mt-2 text-xs text-ink-3">尚未确认</p>
                     )}
                   </div>
                 )

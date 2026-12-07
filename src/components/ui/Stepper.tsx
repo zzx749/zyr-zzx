@@ -57,7 +57,7 @@ export function Stepper({ steps, current, onStepClick, className }: StepperProps
                   {step.label}
                 </span>
                 {step.description ? (
-                  <span className="mt-0.5 block text-[11px] leading-4 text-ink-3">
+                  <span className="mt-0.5 block text-xs leading-4 text-ink-3">
                     {step.description}
                   </span>
                 ) : null}

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/ui/Toast'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 const statusText = {
   UNSUBMITTED: '未提交',
@@ -17,6 +18,7 @@ const statusText = {
 }
 
 export function VerificationPage() {
+  usePageMeta({"title":"身份认证｜绿行 GreenRide","description":"提交学生认证与车主认证，查看审核状态。"})
   const {
     state,
     currentUser,
@@ -62,8 +64,8 @@ export function VerificationPage() {
   return (
     <Container className="py-10 sm:py-14">
       <div className="border-b border-line pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-          Verification
+        <p className="text-sm font-medium text-brand-700">
+          身份认证
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           身份认证

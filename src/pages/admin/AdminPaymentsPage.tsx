@@ -18,7 +18,7 @@ export function AdminPaymentsPage() {
         actions={<Badge tone="brand">{orders.length} 笔支付记录</Badge>}
       />
       <div className="overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="hidden grid-cols-[1.1fr_1.2fr_1fr_0.8fr_0.8fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-[11px] font-medium text-ink-3 lg:grid">
+        <div className="hidden grid-cols-[1.1fr_1.2fr_1fr_0.8fr_0.8fr] gap-4 border-b border-line bg-warm-50 px-5 py-3 text-xs font-medium text-ink-3 lg:grid">
           <span>订单</span>
           <span>车辆 / 租期</span>
           <span>用户</span>

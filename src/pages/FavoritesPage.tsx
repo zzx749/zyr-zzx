@@ -23,8 +23,8 @@ export function FavoritesPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Favorites
+          <p className="text-sm font-medium text-brand-700">
+            收藏车型
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-ink">我的收藏</h1>
           <p className="mt-1 text-xs text-ink-3">

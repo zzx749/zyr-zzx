@@ -16,7 +16,7 @@ export function Logo({
   return (
     <Link
       to={to}
-      className={cn('inline-flex items-center gap-2.5 rounded-lg', className)}
+      className={cn('inline-flex min-h-11 items-center gap-2.5 rounded-lg', className)}
       aria-label="绿行 GreenRide 首页"
     >
       <span
@@ -27,10 +27,10 @@ export function Logo({
       >
         <Bike size={20} strokeWidth={1.9} />
       </span>
-      <span className="leading-none">
+      <span className="flex items-baseline gap-2 whitespace-nowrap">
         <span
           className={cn(
-            'block text-base font-semibold tracking-tight',
+            'font-display text-[17px] font-semibold tracking-tight',
             light ? 'text-white' : 'text-ink',
           )}
         >
@@ -38,7 +38,7 @@ export function Logo({
         </span>
         <span
           className={cn(
-            'mt-1 block text-[10px] font-medium uppercase tracking-[0.22em]',
+            'text-xs font-medium uppercase tracking-[0.18em]',
             light ? 'text-white/60' : 'text-ink-3',
           )}
         >

@@ -7,6 +7,7 @@ export interface SectionHeadingProps {
   description?: string
   action?: ReactNode
   align?: 'left' | 'center'
+  variant?: 'default' | 'brand' | 'compact'
   className?: string
 }
 
@@ -16,8 +17,15 @@ export function SectionHeading({
   description,
   action,
   align = 'left',
+  variant = 'default',
   className,
 }: SectionHeadingProps) {
+  const isBrand = variant === 'brand'
+  const isCompact = variant === 'compact'
+  // Decorative English kickers are retired; keep only meaningful (Chinese) labels.
+  const visibleEyebrow =
+    eyebrow && !/^[\x20-\x7e]+$/.test(eyebrow.trim()) ? eyebrow : undefined
+
   return (
     <div
       className={cn(
@@ -27,16 +35,35 @@ export function SectionHeading({
       )}
     >
       <div className={cn('max-w-2xl', align === 'center' && 'mx-auto')}>
-        {eyebrow ? (
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            {eyebrow}
+        {visibleEyebrow ? (
+          <p
+            className={cn(
+              'mb-2 text-xs font-medium text-brand-700',
+              isBrand && 'text-ink-3',
+            )}
+          >
+            {visibleEyebrow}
           </p>
         ) : null}
-        <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <h2
+          className={cn(
+            'font-semibold tracking-tight text-ink',
+            isBrand
+              ? 'font-display text-3xl leading-[1.15] sm:text-[2.25rem]'
+              : isCompact
+                ? 'text-xl sm:text-2xl'
+                : 'text-3xl sm:text-4xl',
+          )}
+        >
           {title}
         </h2>
         {description ? (
-          <p className="mt-3 text-sm leading-7 text-ink-2 sm:text-base">
+          <p
+            className={cn(
+              'mt-3 text-sm leading-7 text-ink-2 sm:text-base',
+              isCompact && 'sm:text-sm',
+            )}
+          >
             {description}
           </p>
         ) : null}

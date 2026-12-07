@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { ChevronLeft, LogOut, Menu, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
@@ -14,6 +14,7 @@ export interface PortalNavItem {
   end?: boolean
   permission?: string
   adminOnly?: boolean
+  group?: string
 }
 
 export interface PortalLayoutProps {
@@ -49,9 +50,15 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
   }
 
   return (
-    <div className="min-h-dvh bg-warm-50">
-      <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+    <div className="min-h-dvh bg-canvas">
+      <a
+        href="#portal-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:text-sm"
+      >
+        跳到主要内容
+      </a>
+      <header className="sticky top-0 z-40 border-b border-line bg-white">
+        <div className="portal-shell flex h-16 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="[&_span]:text-ink">
               <Logo to="/app" />
@@ -68,7 +75,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
             </Badge>
             <Link
               to="/app"
-              className="hidden items-center gap-1 rounded-lg px-2.5 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink sm:flex"
+              className="hidden min-h-9 items-center gap-1 rounded-control px-2.5 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink sm:flex"
             >
               <ChevronLeft size={13} />
               用户端
@@ -83,7 +90,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-full p-2 text-ink-3 hover:bg-warm-50 hover:text-ink"
+                className="flex size-11 items-center justify-center rounded-full text-ink-3 hover:bg-warm-50 hover:text-ink"
                 aria-label="退出登录"
               >
                 <LogOut size={16} />
@@ -92,7 +99,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
             <button
               type="button"
               onClick={() => setOpen((value) => !value)}
-              className="rounded-lg p-2 text-ink-2 hover:bg-warm-50 lg:hidden"
+              className="flex size-11 items-center justify-center rounded-control text-ink-2 hover:bg-warm-50 lg:hidden"
               aria-label={open ? '关闭菜单' : '打开菜单'}
               aria-expanded={open}
             >
@@ -102,7 +109,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
         </div>
 
         <div className={cn('border-t border-line bg-white lg:hidden', open ? 'block' : 'hidden')}>
-          <div className="mx-auto max-w-[1440px] px-4 py-3">
+          <div className="portal-shell py-3">
             <div className="grid grid-cols-2 gap-1">
               {visibleNav.map((item) => (
                 <NavLink
@@ -112,7 +119,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium',
+                      'flex min-h-11 items-center gap-2 rounded-control px-3 py-2.5 text-xs font-medium',
                       isActive ? 'bg-brand-50 text-brand-800' : 'text-ink-2 hover:bg-warm-50',
                     )
                   }
@@ -125,7 +132,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-ink-2 hover:bg-warm-50"
+              className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-control px-3 py-2.5 text-left text-xs font-medium text-ink-2 hover:bg-warm-50"
             >
               <LogOut size={15} />
               退出登录
@@ -134,39 +141,47 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1440px] gap-6 px-4 py-6 sm:px-6">
-        <aside className="hidden w-56 shrink-0 lg:block">
-          <div className="sticky top-24 rounded-2xl border border-line bg-white p-3">
-            <div className="rounded-xl bg-warm-50 px-3 py-3">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-ink-3">
-                {title}
-              </p>
+      <div className="portal-shell flex gap-6 py-6">
+        <aside className="hidden w-[240px] shrink-0 lg:block">
+          <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-card border border-line bg-white p-3">
+            <div className="rounded-control bg-warm-50 px-3 py-3">
+              <p className="text-xs text-ink-3">{title}</p>
               <p className="mt-1 text-sm font-semibold text-ink">{subtitle}</p>
             </div>
-            <nav className="mt-3 space-y-1" aria-label={title}>
-              {visibleNav.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition',
-                      isActive
-                        ? 'bg-brand-50 font-medium text-brand-800'
-                        : 'text-ink-2 hover:bg-warm-50 hover:text-ink',
-                    )
-                  }
-                >
-                  {item.icon}
-                  {item.label}
-                </NavLink>
-              ))}
+            <nav className="mt-2 pb-2" aria-label={title}>
+              {visibleNav.map((item, index) => {
+                const previous = visibleNav[index - 1]
+                const showGroup = item.group && item.group !== previous?.group
+                return (
+                  <Fragment key={item.to}>
+                    {showGroup ? (
+                      <p className="px-3 pb-1 pt-4 text-xs font-medium text-ink-3">
+                        {item.group}
+                      </p>
+                    ) : null}
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex min-h-11 items-center gap-2.5 rounded-control px-3 py-2 text-sm transition',
+                          isActive
+                            ? 'bg-brand-50 font-medium text-brand-800'
+                            : 'text-ink-2 hover:bg-warm-50 hover:text-ink',
+                        )
+                      }
+                    >
+                      {item.icon}
+                      {item.label}
+                    </NavLink>
+                  </Fragment>
+                )
+              })}
             </nav>
-            <div className="mt-4 border-t border-line pt-3">
+            <div className="border-t border-line pt-3">
               <Link
                 to="/app"
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink"
+                className="flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs text-ink-3 hover:bg-warm-50 hover:text-ink"
               >
                 <ChevronLeft size={14} />
                 返回用户端
@@ -175,7 +190,7 @@ export function PortalLayout({ portal, title, subtitle, nav }: PortalLayoutProps
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1">
+        <main id="portal-main" className="min-w-0 flex-1">
           <Outlet />
         </main>
       </div>

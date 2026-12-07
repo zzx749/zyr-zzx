@@ -1,12 +1,17 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Filter, RotateCcw, Search, SlidersHorizontal } from 'lucide-react'
+import { X } from 'lucide-react'
 import { BikeCard } from '@/components/bike/BikeCard'
+import { BikeSearchBar } from '@/components/bike/BikeSearchBar'
+import { FilterBar } from '@/components/bike/FilterBar'
+import { FilterSheet } from '@/components/bike/FilterSheet'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
 import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { CATEGORY_META } from '@/data/bikes'
 import {
@@ -20,7 +25,7 @@ import {
 } from '@/domain/dates'
 import type { BikeCategory, BikeModel } from '@/domain/types'
 import { useAppData } from '@/features/appData/AppDataContext'
-import { cn } from '@/lib/cn'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 type SortKey = 'recommended' | 'price-asc' | 'price-desc' | 'range-desc' | 'rating-desc'
 
@@ -36,6 +41,12 @@ export function BikesPage() {
   const { state, isFavorite, toggleFavorite } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+  usePageMeta({
+    title: '找车租车｜绿行 GreenRide',
+    description:
+      '按校园、日期、车型筛选校园个人车源，查看日租价格、续航与可租状态。',
+  })
+
   const now = useMemo(() => new Date(), [])
   const today = todayString(now)
   const [params, setParams] = useSearchParams()
@@ -51,6 +62,19 @@ export function BikesPage() {
   const [filterStart, setFilterStart] = useState(start)
   const [filterEnd, setFilterEnd] = useState(end)
   const [dateError, setDateError] = useState('')
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [draftCategory, setDraftCategory] = useState(category)
+  const [draftSort, setDraftSort] = useState(sort)
+  const [draftAvailable, setDraftAvailable] = useState(availableOnly)
+  const [draftCampus, setDraftCampus] = useState(campusId)
+  const [draftStart, setDraftStart] = useState(start)
+  const [draftEnd, setDraftEnd] = useState(end)
+  const [sheetError, setSheetError] = useState('')
+
+  useEffect(() => {
+    setFilterStart(start)
+    setFilterEnd(end)
+  }, [start, end])
 
   const range = validateRentalRange(start, end, now)
   const hasDateFilter = Boolean(start && end && range.valid)
@@ -84,7 +108,17 @@ export function BikesPage() {
         ]
       }),
     )
-  }, [hasDateFilter, now, start, end, range.days, state.bikes, state.orders, state.seedReservations, state.units])
+  }, [
+    hasDateFilter,
+    now,
+    start,
+    end,
+    range.days,
+    state.bikes,
+    state.orders,
+    state.seedReservations,
+    state.units,
+  ])
 
   const bikes = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -123,7 +157,14 @@ export function BikesPage() {
     })
 
     return result
-  }, [availableOnly, availability, category, query, sort, state.bikes])
+  }, [availableOnly, availability, category, query, sort, state.bikes, campusId])
+
+  const campusOptions = [
+    { value: '', label: '全部校园' },
+    ...state.campuses
+      .filter((campus) => campus.status === 'ACTIVE')
+      .map((campus) => ({ value: campus.id, label: campus.name })),
+  ]
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -132,7 +173,7 @@ export function BikesPage() {
     setParams(next, { replace: true })
   }
 
-  const handleAvailabilityFilter = (event: FormEvent<HTMLFormElement>) => {
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!filterStart || !filterEnd) {
       setDateError('请选择完整的日期范围。')
@@ -173,181 +214,220 @@ export function BikesPage() {
     return `/bikes/${bike.id}${suffix ? `?${suffix}` : ''}`
   }
 
+  const openSheet = () => {
+    setDraftCategory(category)
+    setDraftSort(sort)
+    setDraftAvailable(availableOnly)
+    setDraftCampus(campusId)
+    setDraftStart(filterStart)
+    setDraftEnd(filterEnd)
+    setSheetError('')
+    setSheetOpen(true)
+  }
+
+  const applySheet = () => {
+    if (Boolean(draftStart) !== Boolean(draftEnd)) {
+      setSheetError('请选择完整的开始和结束日期。')
+      return
+    }
+    if (draftStart && draftEnd) {
+      const validation = validateRentalRange(draftStart, draftEnd, now)
+      if (!validation.valid) {
+        setSheetError(validation.message ?? '日期范围无效。')
+        return
+      }
+    }
+    const next = new URLSearchParams(params)
+    if (draftCampus) next.set('campusId', draftCampus)
+    else next.delete('campusId')
+    if (draftStart) next.set('start', draftStart)
+    else next.delete('start')
+    if (draftEnd) next.set('end', draftEnd)
+    else next.delete('end')
+    if (draftCategory === 'ALL') next.delete('category')
+    else next.set('category', draftCategory)
+    if (draftSort === 'recommended') next.delete('sort')
+    else next.set('sort', draftSort)
+    if (draftAvailable && draftStart && draftEnd) next.set('availableOnly', '1')
+    else next.delete('availableOnly')
+    setFilterStart(draftStart)
+    setFilterEnd(draftEnd)
+    setDateError('')
+    setSheetError('')
+    setParams(next, { replace: true })
+    setSheetOpen(false)
+  }
+
   const resetFilters = () => {
     setParams({}, { replace: true })
     setFilterStart('')
     setFilterEnd('')
     setDateError('')
+    setDraftCategory('ALL')
+    setDraftSort('recommended')
+    setDraftAvailable(false)
+    setDraftCampus('')
+    setDraftStart('')
+    setDraftEnd('')
+    setSheetError('')
+    setSheetOpen(false)
   }
 
+  const categoryLabel =
+    category === 'ALL'
+      ? ''
+      : CATEGORY_META.find((item) => item.key === category)?.label ?? ''
+  const campusLabel =
+    state.campuses.find((campus) => campus.id === campusId)?.name ?? ''
+
+  const chips = [
+    campusId
+      ? { key: 'campusId', label: campusLabel, clear: () => updateParam('campusId', '') }
+      : null,
+    hasDateFilter
+      ? {
+          key: 'dates',
+          label: formatDateRange(start, end),
+          clear: () => {
+            const next = new URLSearchParams(params)
+            next.delete('start')
+            next.delete('end')
+            next.delete('availableOnly')
+            setParams(next, { replace: true })
+          },
+        }
+      : null,
+    category !== 'ALL'
+      ? {
+          key: 'category',
+          label: categoryLabel,
+          clear: () => updateParam('category', ''),
+        }
+      : null,
+    query
+      ? {
+          key: 'q',
+          label: `搜索：${query}`,
+          clear: () => updateParam('q', ''),
+        }
+      : null,
+    availableOnly
+      ? {
+          key: 'availableOnly',
+          label: '仅看可租',
+          clear: () => updateParam('availableOnly', ''),
+        }
+      : null,
+  ].filter(Boolean) as { key: string; label: string; clear: () => void }[]
+
   return (
-    <Container className="py-10 sm:py-14">
+    <Container className="py-8 sm:py-12">
       <div className="flex flex-col gap-4 border-b border-line pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Bike collection
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            选一辆适合你的车
+          <p className="text-sm font-medium text-brand-700">车源市场</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-[2.5rem]">
+            选一辆校园电动车
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-ink-2">
-            城市通勤、轻便折叠、长续航与复古休闲。全部为校园个人车主发布的车辆，选择日期后可查看可租状态。
+          <p className="mt-3 max-w-2xl text-base leading-7 text-ink-2">
+            校园个人车主发布的车辆。选择校园和日期后，查看价格、续航、车主认证与可租状态。
           </p>
         </div>
-        <Badge tone="brand">{bikes.length} 台个人车源</Badge>
+        <Badge tone="brand" className="w-fit">
+          {bikes.length} 台车源
+        </Badge>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-line bg-white p-4 sm:p-5">
-        <div className="flex items-center gap-2 text-sm font-medium text-ink">
-          <SlidersHorizontal size={16} className="text-brand-600" />
-          可租筛选
-        </div>
-        <form
-          onSubmit={handleAvailabilityFilter}
-          className="mt-4 grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end"
-        >
-          <Input
-            label="开始日期"
-            type="date"
-            min={today}
-            value={filterStart}
-            onChange={(event) => setFilterStart(event.target.value)}
-          />
-          <Input
-            label="结束日期"
-            type="date"
-            min={filterStart || today}
-            value={filterEnd}
-            onChange={(event) => setFilterEnd(event.target.value)}
-          />
-          <Button type="submit" size="md">
-            应用
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="md"
-            onClick={() => {
-              setFilterStart('')
-              setFilterEnd('')
-              setDateError('')
-              const next = new URLSearchParams(params)
-              next.delete('start')
-              next.delete('end')
-              next.delete('availableOnly')
-              setParams(next, { replace: true })
-            }}
-          >
-            清除日期
-          </Button>
-        </form>
-        {dateError ? (
-          <p className="mt-2 text-xs text-danger">{dateError}</p>
-        ) : hasDateFilter ? (
-          <p className="mt-2 text-xs text-ink-3">{formatDateRange(start, end)} · 仅显示该时段可租车源</p>
-        ) : null}
-      </div>
-
-      <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => updateParam('category', '')}
-            className={cn(
-              'rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
-              category === 'ALL'
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-line bg-white text-ink-2 hover:border-brand-200',
-            )}
-          >
-            全部
-          </button>
-          {CATEGORY_META.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => updateParam('category', item.key)}
-              className={cn(
-                'rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
-                category === item.key
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-line bg-white text-ink-2 hover:border-brand-200',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+      <Card className="mt-6 p-4 sm:p-5">
+        <div className="hidden lg:block">
+        <BikeSearchBar
+          campusId={campusId}
+          campusOptions={campusOptions}
+          startDate={filterStart}
+          endDate={filterEnd}
+          minDate={today}
+          onCampusChange={(value) => updateParam('campusId', value)}
+          onStartChange={(value) => {
+            setFilterStart(value)
+            setDateError('')
+          }}
+          onEndChange={(value) => {
+            setFilterEnd(value)
+            setDateError('')
+          }}
+          onSubmit={handleSearchSubmit}
+          error={dateError}
+          hint={
+            hasDateFilter
+              ? `${formatDateRange(start, end)} · 仅显示该时段可租车源`
+              : '选择日期后可查看该时段的可租状态。'
+          }
+        />
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <select
-            value={campusId}
-            onChange={(event) => updateParam('campusId', event.target.value)}
-            className="h-10 rounded-control border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand-500"
-            aria-label="按校园筛选"
-          >
-            <option value="">全部校园</option>
-            {state.campuses.filter((campus) => campus.status === 'ACTIVE').map((campus) => (
-              <option key={campus.id} value={campus.id}>{campus.name}</option>
+        <div className="mt-0 border-t-0 pt-0 lg:mt-4 lg:border-t lg:border-line lg:pt-4">
+          <FilterBar
+            category={category}
+            categoryOptions={[
+              { value: 'ALL', label: '全部车型' },
+              ...CATEGORY_META.map((item) => ({ value: item.key, label: item.label })),
+            ]}
+            query={query}
+            sort={sort}
+            sortOptions={sortOptions}
+            hasDateFilter={hasDateFilter}
+            availableOnly={availableOnly}
+            onCategoryChange={(value) => updateParam('category', value === 'ALL' ? '' : value)}
+            onQueryChange={(value) => updateParam('q', value)}
+            onSortChange={(value) =>
+              updateParam('sort', value === 'recommended' ? '' : value)
+            }
+            onToggleAvailable={() => updateParam('availableOnly', availableOnly ? '' : '1')}
+            onReset={resetFilters}
+            onOpenSheet={openSheet}
+          />
+        </div>
+
+        {chips.length > 0 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {chips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.clear}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-warm-50 px-3 text-xs text-ink-2 transition hover:border-brand-200 hover:text-ink"
+              >
+                {chip.label}
+                <X size={12} />
+              </button>
             ))}
-          </select>
-          <div className="relative min-w-52">
-            <Search
-              size={15}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
-            />
-            <input
-              value={query}
-              onChange={(event) => updateParam('q', event.target.value)}
-              placeholder="搜索车型、型号或特点"
-              className="h-10 w-full rounded-control border border-line bg-white pl-9 pr-3 text-sm outline-none transition focus:border-brand-500"
-              aria-label="搜索车型"
-            />
           </div>
-          <select
-            value={sort}
-            onChange={(event) => updateParam('sort', event.target.value)}
-            className="h-10 rounded-control border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand-500"
-            aria-label="排序方式"
-          >
-            {sortOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {hasDateFilter ? (
-            <button
-              type="button"
-              onClick={() => updateParam('availableOnly', availableOnly ? '' : '1')}
-              className={cn(
-                'inline-flex h-10 items-center gap-1.5 rounded-control border px-3 text-xs font-medium transition',
-                availableOnly
-                  ? 'border-brand-600 bg-brand-50 text-brand-800'
-                  : 'border-line bg-white text-ink-2 hover:border-brand-200',
-              )}
-            >
-              <Filter size={14} />
-              仅看可租
-            </button>
-          ) : null}
-        </div>
+        ) : null}
+      </Card>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight text-ink">
+          {bikes.length > 0
+            ? `找到 ${bikes.length} 台车源`
+            : '没有找到匹配的车源'}
+        </h2>
+        <p className="text-xs text-ink-3">
+          卡片标注「示例车辆」的图片为授权示例，非车主实拍。
+        </p>
       </div>
 
       {bikes.length === 0 ? (
         <EmptyState
-          className="mt-8"
-          title="没有找到匹配的车型"
-          description="试试更换分类、关键词或日期范围。"
+          className="mt-6"
+          title="没有找到匹配的车源"
+          description="试试更换校园、放宽日期范围，或清除分类与关键词。"
           action={
             <Button variant="secondary" size="sm" onClick={resetFilters}>
-              <RotateCcw size={14} />
               重置筛选
             </Button>
           }
         />
       ) : (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {bikes.map((bike) => {
             const availabilityResult = availability?.[bike.id]
             return (
@@ -369,6 +449,76 @@ export function BikesPage() {
           })}
         </div>
       )}
+
+      <FilterSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onApply={applySheet}
+        onReset={() => {
+          setDraftCategory('ALL')
+          setDraftSort('recommended')
+          setDraftAvailable(false)
+        }}
+      >
+        <Select
+          label="校园"
+          value={draftCampus}
+          onChange={(event) => setDraftCampus(event.target.value)}
+          options={campusOptions}
+        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="开始日期"
+            type="date"
+            min={today}
+            value={draftStart}
+            onChange={(event) => setDraftStart(event.target.value)}
+          />
+          <Input
+            label="结束日期"
+            type="date"
+            min={draftStart || today}
+            value={draftEnd}
+            onChange={(event) => setDraftEnd(event.target.value)}
+          />
+        </div>
+        <Select
+          label="车型分类"
+          value={draftCategory}
+          onChange={(event) =>
+            setDraftCategory(event.target.value as BikeCategory | 'ALL')
+          }
+          options={[
+            { value: 'ALL', label: '全部车型' },
+            ...CATEGORY_META.map((item) => ({ value: item.key, label: item.label })),
+          ]}
+        />
+        <Select
+          label="排序方式"
+          value={draftSort}
+          onChange={(event) => setDraftSort(event.target.value as SortKey)}
+          options={sortOptions}
+        />
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control border border-line px-3 text-sm">
+            <span>仅看可租</span>
+            <input
+              type="checkbox"
+              checked={draftAvailable}
+              disabled={!draftStart || !draftEnd}
+              onChange={(event) => setDraftAvailable(event.target.checked)}
+              className="size-4 accent-brand-600 disabled:opacity-40"
+            />
+          </label>
+        {sheetError ? (
+          <p className="text-xs text-danger" role="alert">
+            {sheetError}
+          </p>
+        ) : (
+          <p className="text-xs leading-6 text-ink-3">
+            选择日期后可勾选「仅看可租」。应用后立即更新结果。
+          </p>
+        )}
+      </FilterSheet>
     </Container>
   )
 }

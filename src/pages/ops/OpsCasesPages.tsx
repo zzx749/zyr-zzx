@@ -52,7 +52,7 @@ export function OpsComplaintsPage() {
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs leading-6 text-ink-2">{complaint.description}</p>
-                  <p className="mt-2 text-[11px] text-ink-3">
+                  <p className="mt-2 text-xs text-ink-3">
                     订单 {complaint.orderId} · {formatDateTime(complaint.createdAt)}
                   </p>
                   {complaint.evidence.length > 0 ? (
@@ -74,7 +74,7 @@ export function OpsComplaintsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-2 text-[11px] text-ink-3">未上传图片证据</p>
+                    <p className="mt-2 text-xs text-ink-3">未上传图片证据</p>
                   )}
                   {complaint.resolution ? (
                     <p className="mt-2 rounded-lg bg-warm-50 px-3 py-2 text-xs text-ink-2">
@@ -138,7 +138,7 @@ export function OpsRefundsPage() {
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs leading-6 text-ink-2">{refund.reason}</p>
-                  <p className="mt-2 text-[11px] text-ink-3">
+                  <p className="mt-2 text-xs text-ink-3">
                     订单 {refund.orderId} · {formatDateTime(refund.createdAt)}
                   </p>
                 </div>

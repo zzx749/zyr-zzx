@@ -26,7 +26,7 @@ export function PersistenceNotice() {
           </p>
           {persistenceError ? (
             <p
-              className="mt-1 truncate text-[11px] text-amber-800/60"
+              className="mt-1 truncate text-xs text-amber-800/60"
               title={persistenceError}
             >
               错误信息：{persistenceError}

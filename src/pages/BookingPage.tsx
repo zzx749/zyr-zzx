@@ -24,6 +24,7 @@ import { Price } from '@/components/ui/Price'
 import { Select } from '@/components/ui/Select'
 import { Stepper } from '@/components/ui/Stepper'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { getVehicleAvailability } from '@/domain/availability'
 import {
   addDaysToDateString,
@@ -49,6 +50,7 @@ import {
   saveBookingDraft,
 } from '@/features/booking/bookingDraft'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { cn } from '@/lib/cn'
 
 const steps = [
@@ -88,6 +90,10 @@ export function BookingPage() {
   const now = useMemo(() => new Date(), [])
   const today = todayString(now)
   const bike = state.bikes.find((item) => item.id === bikeId)
+  usePageMeta({
+    title: bike ? `预约 ${bike.name}｜绿行 GreenRide` : '预约车辆｜绿行 GreenRide',
+    description: '选择起止时间与套餐，提交校园电动车预约申请。',
+  })
   const draft = useMemo(
     () => (bikeId ? loadBookingDraft(bikeId) : null),
     [bikeId],
@@ -433,8 +439,8 @@ export function BookingPage() {
     <Container className="py-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Booking request
+          <p className="text-sm font-medium text-brand-700">
+            预约申请
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-ink sm:text-3xl">
             预约 {bike.name}
@@ -465,7 +471,7 @@ export function BookingPage() {
               <section className="surface-card p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium text-brand-700">STEP 01</p>
+                    <p className="text-xs font-medium text-brand-700">步骤 01</p>
                     <h2 className="mt-1 text-lg font-semibold text-ink">车辆与时间</h2>
                     <p className="mt-1 text-xs text-ink-3">
                       精确到 30 分钟选择时间。车主接受后会重新检查一次占用情况。
@@ -475,12 +481,8 @@ export function BookingPage() {
                 </div>
 
                 <div className="mt-5 flex gap-4 rounded-xl bg-warm-50 p-4">
-                  <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-                    <img
-                      src={bike.coverImage}
-                      alt={bike.name}
-                      className="h-full w-full object-contain"
-                    />
+                  <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+                    <BikeThumb bike={bike} />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">{bike.name}</p>
@@ -558,7 +560,7 @@ export function BookingPage() {
             <>
               <section className="surface-card p-5 sm:p-6">
                 <div>
-                  <p className="text-xs font-medium text-brand-700">STEP 02</p>
+                  <p className="text-xs font-medium text-brand-700">步骤 02</p>
                   <h2 className="mt-1 text-lg font-semibold text-ink">套餐方案</h2>
                   <p className="mt-1 text-xs text-ink-3">
                     系统推荐最低价组合，也可以手动选择其他有效方案。选择不会被自动替换。
@@ -627,7 +629,7 @@ export function BookingPage() {
                               {formatMoney(option.rentCents)}
                             </span>
                             {isSelected ? (
-                              <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-brand-700">
+                              <span className="mt-1 inline-flex items-center gap-1 text-xs text-brand-700">
                                 <Check size={12} />
                                 已选择
                               </span>
@@ -694,7 +696,7 @@ export function BookingPage() {
             <>
               <section className="surface-card p-5 sm:p-6">
                 <div>
-                  <p className="text-xs font-medium text-brand-700">STEP 03</p>
+                  <p className="text-xs font-medium text-brand-700">步骤 03</p>
                   <h2 className="mt-1 text-lg font-semibold text-ink">确认预约申请</h2>
                   <p className="mt-1 text-xs text-ink-3">
                     提交后等待车主接受。车主接受后你才可以在 15 分钟内完成支付。
@@ -833,12 +835,8 @@ export function BookingPage() {
         <aside className="min-w-0 lg:sticky lg:top-24">
           <div className="surface-card p-4 sm:p-5">
             <div className="flex items-center gap-3 border-b border-line pb-4">
-              <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-1.5">
-                <img
-                  src={bike.coverImage}
-                  alt={bike.name}
-                  className="h-full w-full object-contain"
-                />
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-media p-1.5">
+                <BikeThumb bike={bike} />
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">{bike.name}</p>
@@ -866,29 +864,7 @@ export function BookingPage() {
             </div>
           </div>
 
-          {step === 1 ? (
-            <Button
-              className="mt-4"
-              fullWidth
-              onClick={handleNextFromStepOne}
-              disabled={!windowValidation?.valid || !availability?.available}
-              iconRight={<ArrowRight size={16} />}
-            >
-              继续
-            </Button>
-          ) : null}
-          {step === 2 ? (
-            <Button
-              className="mt-4"
-              fullWidth
-              onClick={handleNextFromStepTwo}
-              disabled={!activeOption || !quote}
-              iconRight={<ArrowRight size={16} />}
-            >
-              去确认申请
-            </Button>
-          ) : null}
-          <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-ink-3">
+          <p className="mt-4 flex items-start gap-1.5 text-xs leading-5 text-ink-3">
             <Check size={12} className="mt-0.5 shrink-0 text-brand-600" />
             费用明细由系统实时计算；申请提交后不会立即占用车辆时间段。
           </p>

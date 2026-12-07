@@ -7,6 +7,7 @@ import { Container } from '@/components/ui/Container'
 import { Input } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 function safeRedirect(value: string | null): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return '/app'
@@ -17,6 +18,10 @@ export function RegisterPage() {
   const { currentUser, register } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+  usePageMeta({
+    title: '注册｜绿行 GreenRide',
+    description: '注册绿行账号，完成学生认证后预约校园电动车。',
+  })
   const [params] = useSearchParams()
   const redirect = safeRedirect(params.get('redirect'))
 
@@ -72,7 +77,7 @@ export function RegisterPage() {
             <h1 className="mt-6 text-4xl font-semibold leading-tight">
               注册之后，
               <br />
-              城市多一种走法。
+              校园多一种走法。
             </h1>
             <p className="mt-4 text-sm leading-7 text-white/60">
               注册后可以完成学生认证，按日租、周租、月租预约校园车辆。
@@ -84,8 +89,8 @@ export function RegisterPage() {
         </div>
 
         <div className="p-6 sm:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Create account
+          <p className="text-sm font-medium text-brand-700">
+            创建账号
           </p>
           <h2 className="mt-2 text-2xl font-semibold text-ink">注册绿行</h2>
           <p className="mt-2 text-sm text-ink-2">

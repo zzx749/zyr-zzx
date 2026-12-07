@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import { formatDateRange, formatDateTime } from '@/domain/dates'
 import { formatMoney } from '@/domain/money'
 import { formatShanghaiDateTime } from '@/domain/rentalTime'
@@ -79,8 +80,8 @@ export function OwnerOrderDetailPage() {
         <div className="space-y-5">
           <section className="rounded-2xl border border-line bg-white p-5">
             <div className="flex gap-4">
-              <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-                <img src={bike?.coverImage ?? '/images/bike-placeholder.svg'} alt={bike?.name ?? '车辆'} className="h-full w-full object-contain" />
+              <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+                <BikeThumb bike={bike} />
               </div>
               <div>
                 <h2 className="text-base font-semibold text-ink">{bike?.name}</h2>
@@ -90,12 +91,12 @@ export function OwnerOrderDetailPage() {
                 {order.schemaVersion === 2 &&
                 order.status === 'PENDING_PAYMENT' &&
                 order.paymentDeadline ? (
-                  <p className="mt-1 text-[11px] text-warning">
+                  <p className="mt-1 text-xs text-warning">
                     支付截止：{formatShanghaiDateTime(order.paymentDeadline)}
                   </p>
                 ) : null}
                 {pendingExtension ? (
-                  <p className="mt-1 text-[11px] text-warning">
+                  <p className="mt-1 text-xs text-warning">
                     续租申请：
                     {pendingExtension.oldEndAt
                       ? formatShanghaiDateTime(pendingExtension.oldEndAt)

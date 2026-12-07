@@ -105,7 +105,7 @@ export function OpsAnnouncementsPage() {
               <Badge tone="outline">{item.audience}</Badge>
             </div>
             <p className="mt-2 text-xs leading-6 text-ink-2">{item.content}</p>
-            <p className="mt-2 text-[11px] text-ink-3">{formatDateTime(item.createdAt)}</p>
+            <p className="mt-2 text-xs text-ink-3">{formatDateTime(item.createdAt)}</p>
           </article>
         ))}
       </section>

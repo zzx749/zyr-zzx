@@ -78,13 +78,13 @@ export function DateRangeCalendar({
   }
 
   return (
-    <div className={cn('rounded-2xl border border-line bg-white p-4 sm:p-5', className)}>
+    <div className={cn('rounded-card border border-line bg-white p-4 sm:p-5', className)}>
       <div className="flex items-center justify-between gap-3">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="size-9 px-0"
+          className="size-11 px-0"
           onClick={() => onMonthChange(addMonths(month, -1))}
           aria-label="上个月"
         >
@@ -95,7 +95,7 @@ export function DateRangeCalendar({
           type="button"
           variant="ghost"
           size="sm"
-          className="size-9 px-0"
+          className="size-11 px-0"
           onClick={() => onMonthChange(addMonths(month, 1))}
           aria-label="下个月"
         >
@@ -107,7 +107,7 @@ export function DateRangeCalendar({
         {weekdays.map((weekday) => (
           <div
             key={weekday}
-            className="flex h-8 items-center justify-center text-[11px] font-medium text-ink-3"
+            className="flex h-8 items-center justify-center text-xs font-medium text-ink-3"
           >
             {weekday}
           </div>
@@ -148,7 +148,7 @@ export function DateRangeCalendar({
                     : '可预约'
               }
               className={cn(
-                'relative flex h-10 items-center justify-center rounded-lg text-sm transition',
+                'relative flex h-11 items-center justify-center rounded-control text-sm transition',
                 outside && 'opacity-0',
                 !disabled && 'hover:bg-brand-50',
                 disabled && 'cursor-not-allowed',
@@ -173,7 +173,7 @@ export function DateRangeCalendar({
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-[11px] text-ink-2">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-ink-2">
         <Legend className="bg-white ring-1 ring-line" label="可预约" />
         <Legend className="bg-warm-100" label="已约满" />
         <Legend className="bg-line/50" label="不可租" />

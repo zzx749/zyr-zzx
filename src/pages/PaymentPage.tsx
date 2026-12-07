@@ -14,6 +14,7 @@ import { Container } from '@/components/ui/Container'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
+import { BikeThumb } from '@/components/bike/BikeThumb'
 import {
   formatDateRange,
   formatDateTime,
@@ -25,6 +26,7 @@ import {
   isPaymentDeadlineReached,
 } from '@/domain/rentalTime'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 export function PaymentPage() {
   const { orderId } = useParams()
@@ -37,6 +39,10 @@ export function PaymentPage() {
   } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
+  usePageMeta({
+    title: '模拟支付｜绿行 GreenRide',
+    description: '演示环境的本地模拟支付，不产生真实资金交易。',
+  })
   const [paying, setPaying] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [clock, setClock] = useState(() => Date.now())
@@ -202,8 +208,8 @@ export function PaymentPage() {
     <Container className="py-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
-            Payment
+          <p className="text-sm font-medium text-brand-700">
+            支付
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-ink sm:text-3xl">
             模拟支付
@@ -226,12 +232,8 @@ export function PaymentPage() {
             </div>
 
             <div className="mt-5 flex gap-4 rounded-xl bg-warm-50 p-4">
-              <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-[#e9ede7] p-2">
-                <img
-                  src={bike?.coverImage ?? '/images/bike-placeholder.svg'}
-                  alt={bike?.name ?? '车型'}
-                  className="h-full w-full object-contain"
-                />
+              <div className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-media p-2">
+                <BikeThumb bike={bike} />
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">{bike?.name}</p>

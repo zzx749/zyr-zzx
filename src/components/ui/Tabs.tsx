@@ -60,7 +60,7 @@ export function Tabs({
             {typeof item.count === 'number' ? (
               <span
                 className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[11px] leading-none',
+                  'rounded-full px-1.5 py-0.5 text-xs leading-none',
                   selected
                     ? 'bg-brand-50 text-brand-700'
                     : 'bg-warm-100 text-ink-3',

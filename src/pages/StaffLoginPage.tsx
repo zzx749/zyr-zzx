@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Input'
 import { Logo } from '@/components/ui/Logo'
 import { useToast } from '@/components/ui/Toast'
 import { useAppData } from '@/features/appData/AppDataContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 const demoAccounts = [
   {
@@ -40,6 +41,7 @@ const demoAccounts = [
 ]
 
 export function StaffLoginPage() {
+  usePageMeta({"title":"管理端登录｜绿行 GreenRide","description":"校园运营与平台管理员统一登录。"})
   const { currentUser, login } = useAppData()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -90,8 +92,8 @@ export function StaffLoginPage() {
         <aside className="hidden bg-brand-800 p-10 text-white lg:flex lg:flex-col">
           <Logo tone="light" />
 
-          <span className="mt-6 inline-flex w-fit items-center rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-white/65">
-            Campus Management
+          <span className="mt-6 inline-flex w-fit items-center rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-medium text-white/65">
+            校园管理
           </span>
 
           <h1 className="mt-4 text-3xl font-semibold leading-tight sm:text-4xl">
@@ -102,7 +104,7 @@ export function StaffLoginPage() {
           </p>
 
           <div className="mt-5">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/40">
+            <p className="text-xs font-medium text-white/45">
               账号角色
             </p>
             <div className="mt-2.5 space-y-2.5">
@@ -114,7 +116,7 @@ export function StaffLoginPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-medium text-white">{role}</p>
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] leading-4 text-white/55">
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs leading-4 text-white/55">
                         {scope}
                       </span>
                     </div>
@@ -130,10 +132,10 @@ export function StaffLoginPage() {
           <div className="mt-auto pt-5">
             <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-medium text-white/50">
+                <p className="text-xs font-medium text-white/50">
                   演示账号
                 </p>
-                <span className="text-[10px] text-white/30">点击填入</span>
+                <span className="text-xs text-white/30">点击填入</span>
               </div>
               <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                 {demoAccounts.map((account) => (
@@ -144,10 +146,10 @@ export function StaffLoginPage() {
                     title={`${account.phone} / ${account.password}`}
                     className="group flex items-center justify-between gap-1 rounded-lg bg-white/5 px-2 py-1.5 text-left transition hover:bg-white/10"
                   >
-                    <span className="truncate text-[10px] font-medium text-white/70 transition group-hover:text-white">
+                    <span className="truncate text-xs font-medium text-white/70 transition group-hover:text-white">
                       {account.short}
                     </span>
-                    <span className="num shrink-0 text-[10px] text-white/35">
+                    <span className="num shrink-0 text-xs text-white/35">
                       {account.phone}
                     </span>
                     <ArrowUpRight
@@ -235,8 +237,8 @@ export function StaffLoginPage() {
 
           <div className="mt-5 rounded-xl bg-warm-50 p-3 lg:hidden">
             <div className="flex items-center justify-between px-1">
-              <p className="text-[11px] font-medium text-ink-2">演示账号</p>
-              <span className="text-[10px] text-ink-3">点击填入</span>
+              <p className="text-xs font-medium text-ink-2">演示账号</p>
+              <span className="text-xs text-ink-3">点击填入</span>
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {demoAccounts.map((account) => (
@@ -250,7 +252,7 @@ export function StaffLoginPage() {
                     <span className="block text-xs font-medium text-ink">
                       {account.role}
                     </span>
-                    <span className="num mt-0.5 block text-[10px] text-ink-3">
+                    <span className="num mt-0.5 block text-xs text-ink-3">
                       {account.phone}
                     </span>
                   </span>
@@ -279,7 +281,7 @@ export function StaffLoginPage() {
             </Link>
           </div>
 
-          <p className="mt-4 text-center text-[11px] leading-5 text-ink-3">
+          <p className="mt-4 text-center text-xs leading-5 text-ink-3">
             运营人员仅可访问授权校园；超级管理员拥有全平台权限。账号角色由账号本身决定，不可在前端切换。
           </p>
         </div>

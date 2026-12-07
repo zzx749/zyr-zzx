@@ -1,8 +1,10 @@
 import { ArrowLeft, Compass } from 'lucide-react'
 import { ButtonLink } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 export function NotFoundPage() {
+  usePageMeta({"title":"页面不存在｜绿行 GreenRide","description":"你访问的页面不存在。"})
   return (
     <Container className="flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
       <span className="flex size-14 items-center justify-center rounded-full bg-brand-50 text-brand-700">

@@ -16,7 +16,7 @@ export function SiteHeader() {
 
   const homeHref = currentUser ? '/app' : '/'
   const navItems = [
-    { label: '首页', to: homeHref, end: true },
+    { label: currentUser ? '工作台' : '首页', to: homeHref, end: true },
     { label: '找车租车', to: '/bikes', end: false },
     { label: '我要出租', to: '/owner', end: false },
     { label: '我的订单', to: '/account/orders', end: false },
@@ -54,7 +54,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-warm-50/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-warm-50">
       <Container className="flex h-16 items-center justify-between gap-4 sm:h-[72px]">
         <Logo to={homeHref} />
 
@@ -65,7 +65,7 @@ export function SiteHeader() {
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'rounded-lg px-3.5 py-2 text-sm font-medium transition',
+                  'flex min-h-11 items-center rounded-lg px-3.5 py-2 text-sm font-medium transition',
                   isActive
                     ? 'bg-white text-ink shadow-sm'
                     : 'text-ink-2 hover:bg-white/70 hover:text-ink',
@@ -81,20 +81,20 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 sm:flex">
           {currentUser ? (
             <>
-              <span className="hidden rounded-full bg-white px-2.5 py-1 text-[11px] text-ink-3 xl:inline">
+              <span className="hidden rounded-full bg-white px-2.5 py-1 text-xs text-ink-3 xl:inline">
                 {campus?.name ?? '未绑定校园'}
               </span>
               <button
                 type="button"
                 onClick={handleIdentity}
-                className="inline-flex items-center gap-1 rounded-full border border-brand-100 bg-brand-50 px-2.5 py-1.5 text-[11px] font-medium text-brand-700 transition hover:bg-brand-100"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-brand-100 bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700 transition hover:bg-brand-100"
               >
                 <Repeat size={12} />
                 {currentUser.activeIdentity === 'OWNER' ? '切换租客' : '切换车主'}
               </button>
               <Link
                 to="/account"
-                className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand-200"
+                className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand-200"
               >
                 <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">
                   {currentUser.name.slice(0, 1)}
@@ -104,7 +104,7 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-full p-2 text-ink-3 transition hover:bg-white hover:text-ink"
+                className="flex size-11 items-center justify-center rounded-full text-ink-3 transition hover:bg-white hover:text-ink"
                 aria-label="退出登录"
               >
                 <LogOut size={17} />
@@ -124,7 +124,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="rounded-lg p-2 text-ink-2 transition hover:bg-white hover:text-ink lg:hidden"
+          className="flex size-11 items-center justify-center rounded-lg text-ink-2 transition hover:bg-white hover:text-ink lg:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -150,7 +150,7 @@ export function SiteHeader() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  'rounded-lg px-3 py-2.5 text-sm font-medium transition',
+                  'flex min-h-11 items-center rounded-lg px-3 py-3 text-sm font-medium transition',
                   isActive
                     ? 'bg-white text-ink'
                     : 'text-ink-2 hover:bg-white hover:text-ink',
